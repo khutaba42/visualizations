@@ -46,6 +46,13 @@ const PROJECTS = [
     folder: "quantum-wave-particle"
   },
   {
+    id: "em-plane-wave",
+    title: "EM Plane Wave",
+    category: "physics",
+    emoji: "\u223F",
+    folder: "em-plane-wave"
+  },
+  {
     id: "characteristic-lines",
     title: "Characteristic Lines",
     category: "math",

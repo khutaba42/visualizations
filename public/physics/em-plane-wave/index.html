@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EM Plane Wave</title>
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
+<style>
+  :root {
+    --bg: #141517;        /* viewport */
+    --panel: #1b1c1f;
+    --rule: #2c2e33;
+    --rule-strong: #3d4047;
+    --text: #e6e6e3;
+    --muted: #8e9096;
+    --faint: #5d6067;
+    --amber: #e0a43a;     /* wave vector k, phasor: the one accent */
+    --e: #e5534b;         /* electric field, and Re: the physical part */
+    --b: #4f8fd6;         /* magnetic field */
+    --sans: "IBM Plex Sans", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 13px/1.45 var(--sans);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-rows: 100%;
+    overflow: hidden;
+  }
+
+  /* ---------- viewport ---------- */
+  .view { position: relative; min-width: 0; }
+  #canvas { position: absolute; inset: 0; }
+  #canvas canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  #canvas canvas:active { cursor: grabbing; }
+
+  .view-head {
+    position: absolute; top: 0; left: 0; right: 0;
+    display: flex; align-items: stretch; gap: 0;
+    border-bottom: 1px solid var(--rule);
+    background: var(--bg);
+    height: 40px;
+  }
+  .back {
+    display: flex; align-items: center; padding: 0 14px;
+    color: var(--muted); text-decoration: none; font-family: var(--mono); font-size: 12px;
+    border-right: 1px solid var(--rule);
+  }
+  .back:hover { color: var(--text); }
+  .tabs { display: flex; }
+  .tab {
+    appearance: none; border: 0; background: none; color: var(--muted);
+    font: 500 12px var(--sans); letter-spacing: .02em;
+    padding: 0 16px; cursor: pointer;
+    border-right: 1px solid var(--rule);
+    box-shadow: inset 0 -2px 0 transparent;
+  }
+  .tab:hover { color: var(--text); }
+  .tab[aria-selected="true"] { color: var(--text); box-shadow: inset 0 -2px 0 var(--amber); }
+  .view-head .spacer { flex: 1; }
+  .hint { align-self: center; padding: 0 14px; color: var(--faint); font: 11px var(--mono); }
+
+  .eq {
+    position: absolute; top: 52px; left: 14px;
+    font-size: 15px; color: var(--text);
+    pointer-events: none;
+  }
+  .eq .sub { margin-top: 6px; font: 11px var(--mono); color: var(--muted); }
+  .eq .sub span + span { margin-left: 14px; }
+
+  .legend {
+    position: absolute; left: 14px; right: 14px; bottom: 12px;
+    display: flex; flex-wrap: wrap; gap: 4px 16px;
+    font: 11px var(--mono); color: var(--muted); pointer-events: none;
+  }
+  .legend i { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 6px; }
+
+  /* ---------- panel ---------- */
+  aside {
+    background: var(--panel);
+    border-left: 1px solid var(--rule);
+    display: flex; flex-direction: column; min-height: 0; min-width: 0;
+  }
+  .title { padding: 12px 16px 10px; border-bottom: 1px solid var(--rule); }
+  .title h1 { margin: 0; font: 600 14px var(--sans); letter-spacing: .01em; }
+  .title p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+
+  .transport {
+    display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center;
+    padding: 12px 16px; border-bottom: 1px solid var(--rule);
+  }
+  .btn {
+    appearance: none; cursor: pointer;
+    font: 500 12px var(--mono); color: var(--text);
+    background: transparent; border: 1px solid var(--rule-strong); border-radius: 2px;
+    padding: 5px 10px; min-width: 64px;
+  }
+  .btn:hover { border-color: var(--muted); }
+  .btn.small { min-width: 0; padding: 2px 7px; font-size: 11px; color: var(--muted); }
+  .btn.small:hover { color: var(--text); }
+
+  .scroll { flex: 1; overflow-y: auto; }
+  section { padding: 12px 16px 14px; border-bottom: 1px solid var(--rule); }
+  section h2 {
+    margin: 0 0 10px; font: 500 10.5px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--faint);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .row { margin-top: 10px; }
+  .row:first-of-type { margin-top: 0; }
+  .row label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+  .row output { font-family: var(--mono); color: var(--text); }
+  .note { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+  .note .katex { font-size: 1em; color: var(--text); }
+
+  input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 18px; background: transparent; margin: 0; }
+  input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: var(--rule-strong); }
+  input[type="range"]::-moz-range-track { height: 2px; background: var(--rule-strong); }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 10px; height: 14px; margin-top: -6px;
+    background: var(--text); border: 0; border-radius: 1px;
+  }
+  input[type="range"]::-moz-range-thumb { width: 10px; height: 14px; background: var(--text); border: 0; border-radius: 1px; }
+
+  .check { display: flex; align-items: center; gap: 9px; padding: 4px 0; font-size: 12px; color: var(--text); cursor: pointer; }
+  .check input { margin: 0; accent-color: var(--amber); }
+  .check .sw { width: 14px; height: 2px; flex: none; }
+  .check .tex { margin-left: auto; color: var(--muted); }
+
+  .seg { display: inline-flex; border: 1px solid var(--rule-strong); border-radius: 2px; }
+  .seg button {
+    appearance: none; border: 0; background: none; cursor: pointer;
+    font: 11px var(--mono); color: var(--muted); padding: 4px 9px;
+  }
+  .seg button + button { border-left: 1px solid var(--rule-strong); }
+  .seg button[aria-pressed="true"] { color: var(--bg); background: var(--text); }
+
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1px solid var(--rule); }
+  .compare > div { padding: 9px 10px; font-size: 12px; color: var(--muted); }
+  .compare > div + div { border-left: 1px solid var(--rule); }
+  .compare b { display: block; font: 500 10.5px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--text); margin-bottom: 4px; }
+
+  :focus-visible { outline: 1px solid var(--amber); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  @media (max-width: 860px) {
+    body { grid-template-columns: minmax(0, 1fr); grid-template-rows: 58vh minmax(0, 1fr); overflow: hidden; }
+    aside { border-left: 0; border-top: 1px solid var(--rule); }
+    .hint { display: none; }
+    .eq { font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="view">
+  <div id="canvas"></div>
+
+  <div class="view-head">
+    <a class="back" href="../../../index.html">&larr; index</a>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tab-wave" aria-selected="true">Plane wave</button>
+      <button class="tab" role="tab" id="tab-complex" aria-selected="false">Complex form</button>
+    </div>
+    <div class="spacer"></div>
+    <div class="hint">drag: orbit &middot; wheel: zoom &middot; space: play</div>
+  </div>
+
+  <div class="eq">
+    <div id="eq-main"></div>
+    <div class="sub" id="eq-sub"></div>
+  </div>
+
+  <div class="legend" id="legend"></div>
+</div>
+
+<aside>
+  <div class="title">
+    <h1>Electromagnetic plane wave</h1>
+    <p>The field in 3D, and what its complex form means in EM and in QM.</p>
+  </div>
+
+  <div class="transport">
+    <button class="btn" id="play">Pause</button>
+    <div class="row" style="margin:0">
+      <label><span>t / T</span><output id="o-t">0.00</output></label>
+      <input id="s-t" type="range" min="0" max="1" step="0.001" value="0">
+    </div>
+    <span></span>
+    <div class="row" style="margin:0">
+      <label><span>speed</span><output id="o-speed">1.0&times;</output></label>
+      <input id="s-speed" type="range" min="0.1" max="2.5" step="0.05" value="1">
+    </div>
+  </div>
+
+  <div class="scroll">
+    <section>
+      <h2>Wave</h2>
+      <div class="row">
+        <label><span>wavelength &lambda;</span><output id="o-lambda"></output></label>
+        <input id="s-lambda" type="range" min="1.2" max="6" step="0.05" value="3">
+      </div>
+      <div class="row">
+        <label><span>initial phase &alpha;</span><output id="o-alpha"></output></label>
+        <input id="s-alpha" type="range" min="0" max="6.2832" step="0.01" value="0">
+      </div>
+    </section>
+
+    <!-- plane-wave view -->
+    <div id="ctl-wave">
+      <section>
+        <h2><span>Direction of <span style="text-transform:none">k</span></span> <button class="btn small" id="snap">along +x</button></h2>
+        <div class="row">
+          <label><span>azimuth &phi;</span><output id="o-phi"></output></label>
+          <input id="s-phi" type="range" min="-180" max="180" step="1" value="25">
+        </div>
+        <div class="row">
+          <label><span>elevation &theta;</span><output id="o-theta"></output></label>
+          <input id="s-theta" type="range" min="-75" max="75" step="1" value="18">
+        </div>
+      </section>
+
+      <section>
+        <h2>Probe plane</h2>
+        <div class="row">
+          <label><span>position along k&#x302;, s</span><output id="o-probe"></output></label>
+          <input id="s-probe" type="range" min="-4" max="4" step="0.05" value="0">
+        </div>
+        <p class="note" id="note-probe"></p>
+      </section>
+
+      <section>
+        <h2>Layers</h2>
+        <label class="check"><input type="checkbox" id="c-planes" checked><span class="sw" style="background:var(--e)"></span>Crests and troughs</label>
+        <label class="check"><input type="checkbox" id="c-grid" checked><span class="sw" style="background:var(--text)"></span>Field on the probe plane</label>
+        <label class="check"><input type="checkbox" id="c-ray" checked><span class="sw" style="background:var(--e)"></span>E along one ray</label>
+        <label class="check"><input type="checkbox" id="c-b"><span class="sw" style="background:var(--b)"></span>B along the same ray <span class="tex" id="tex-b"></span></label>
+      </section>
+    </div>
+
+    <!-- complex-form view -->
+    <div id="ctl-complex" hidden>
+      <section>
+        <h2>Dispersion</h2>
+        <div class="seg" role="group" aria-label="dispersion relation">
+          <button id="d-em" aria-pressed="true">light</button>
+          <button id="d-qm" aria-pressed="false">free particle</button>
+        </div>
+        <p class="note" id="note-disp"></p>
+      </section>
+
+      <section>
+        <h2>Phasor</h2>
+        <div class="row">
+          <label><span>position x&#x2080;</span><output id="o-x0"></output></label>
+          <input id="s-x0" type="range" min="-4" max="4" step="0.05" value="0">
+        </div>
+        <p class="note" id="note-phasor"></p>
+      </section>
+
+      <section>
+        <h2>Same formula, two meanings</h2>
+        <div class="compare">
+          <div><b>EM</b>A calculation tool. The field is the real part, the red curve; it passes through zero twice a cycle.</div>
+          <div><b>QM</b>The whole helix is &psi; itself. Its length never changes, and the cosine alone does not solve the Schr&ouml;dinger equation.</div>
+        </div>
+      </section>
+    </div>
+  </div>
+</aside>
+
+<script>
+function main() {
+  'use strict';
+
+  const css = getComputedStyle(document.documentElement);
+  const C = name => new THREE.Color(css.getPropertyValue(name).trim());
+  const COL = {
+    text: C('--text'), muted: C('--muted'), faint: C('--faint'), rule: C('--rule'),
+    amber: C('--amber'), e: C('--e'), b: C('--b'), bg: C('--bg')
+  };
+  const hex = c => '#' + c.getHexString();
+
+  const tex = (s, el, display) => katex.render(s, el, { throwOnError: false, displayMode: !!display });
+
+  // ---------------- state ----------------
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const S = {
+    view: location.hash === '#complex' ? 'complex' : 'wave',
+    playing: !reduceMotion,
+    speed: 1,
+    phase: 0,          // omega * t, kept in [0, 2pi): no jump when it wraps
+    lambda: 3, alpha: 0,
+    phi: 25, theta: 18, probe: 0,
+    planes: true, grid: true, ray: true, bfield: false,
+    disp: 'em',        // 'em': omega = c k (c = 1);  'qm': omega = k^2/2 (hbar = m = 1)
+    x0: 0
+  };
+  const TAU = Math.PI * 2;
+  const kOf = () => TAU / S.lambda;
+  const omegaOf = k => (S.view === 'complex' && S.disp === 'qm') ? k * k / 2 : k;
+
+  // ---------------- renderer + orbit ----------------
+  const host = document.getElementById('canvas');
+  const scene = new THREE.Scene();
+  scene.background = COL.bg;
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  host.appendChild(renderer.domElement);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.55); sun.position.set(6, 10, 8); scene.add(sun);
+
+  const VIEWS = { wave: [0.70, 1.10, 14], complex: [0.55, 1.20, 13] };
+  const orb = { th: 0.7, ph: 1.1, r: 14, tth: 0.7, tph: 1.1, tr: 14 };
+  function resetCamera() { [orb.tth, orb.tph, orb.tr] = VIEWS[S.view]; }
+  resetCamera(); orb.th = orb.tth; orb.ph = orb.tph; orb.r = orb.tr;
+
+  const el = renderer.domElement;
+  const pointers = new Map();
+  let pinch = 0;
+  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); pointers.set(e.pointerId, [e.clientX, e.clientY]); });
+  el.addEventListener('pointerup', e => { pointers.delete(e.pointerId); pinch = 0; });
+  el.addEventListener('pointercancel', e => { pointers.delete(e.pointerId); pinch = 0; });
+  el.addEventListener('pointermove', e => {
+    if (!pointers.has(e.pointerId)) return;
+    const [px, py] = pointers.get(e.pointerId);
+    pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pointers.size === 1) {
+      orb.tth -= (e.clientX - px) * 0.007;
+      orb.tph = Math.min(Math.PI - 0.12, Math.max(0.12, orb.tph - (e.clientY - py) * 0.007));
+    } else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pinch) orb.tr = Math.min(28, Math.max(5, orb.tr + (pinch - d) * 0.03));
+      pinch = d;
+    }
+  });
+  el.addEventListener('wheel', e => { e.preventDefault(); orb.tr = Math.min(28, Math.max(5, orb.tr + e.deltaY * 0.01)); }, { passive: false });
+  el.addEventListener('dblclick', resetCamera);
+
+  function stepCamera() {
+    orb.th += (orb.tth - orb.th) * 0.14; orb.ph += (orb.tph - orb.ph) * 0.14; orb.r += (orb.tr - orb.r) * 0.14;
+    camera.position.set(orb.r * Math.sin(orb.ph) * Math.sin(orb.th), orb.r * Math.cos(orb.ph), orb.r * Math.sin(orb.ph) * Math.cos(orb.th));
+    camera.lookAt(0, 0, 0);
+  }
+
+  // ---------------- helpers ----------------
+  function label(text, color, h = 0.024) {
+    const pad = 8, fs = 64;
+    const c = document.createElement('canvas'), g = c.getContext('2d');
+    g.font = `italic 500 ${fs}px "IBM Plex Mono", monospace`;
+    c.width = Math.ceil(g.measureText(text).width) + pad * 2; c.height = fs + pad * 2;
+    g.font = `italic 500 ${fs}px "IBM Plex Mono", monospace`;
+    g.fillStyle = color; g.textBaseline = 'middle'; g.fillText(text, pad, c.height / 2);
+    const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, sizeAttenuation: false }));
+    s.scale.set(h * c.width / c.height, h, 1);
+    return s;
+  }
+
+  const shaftG = new THREE.CylinderGeometry(1, 1, 1, 8); shaftG.translate(0, 0.5, 0);
+  const headG = new THREE.ConeGeometry(1, 1, 12); headG.translate(0, 0.5, 0);
+  const UP = new THREE.Vector3(0, 1, 0);
+  function arrow(color, w = 0.03) {
+    const m = new THREE.MeshLambertMaterial({ color });
+    const g = new THREE.Group(), sh = new THREE.Mesh(shaftG, m), hd = new THREE.Mesh(headG, m);
+    g.add(sh, hd); g.userData = { sh, hd, w };
+    return g;
+  }
+  const _d = new THREE.Vector3();
+  function setArrow(a, origin, dir, len) {
+    const L = Math.abs(len);
+    if (L < 0.03) { a.visible = false; return; }
+    a.visible = true; a.position.copy(origin);
+    _d.copy(dir).normalize(); if (len < 0) _d.negate();
+    a.quaternion.setFromUnitVectors(UP, _d);
+    const { sh, hd, w } = a.userData;
+    const hl = Math.min(w * 7, L * 0.45), sl = Math.max(0.001, L - hl);
+    sh.scale.set(w, sl, w); hd.position.set(0, sl, 0); hd.scale.set(w * 2.6, hl, w * 2.6);
+  }
+  function line(color, n, opts = {}) {
+    const pos = new Float32Array(n * 3), g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const m = opts.dashed
+      ? new THREE.LineDashedMaterial({ color, dashSize: 0.12, gapSize: 0.1, transparent: true, opacity: opts.opacity ?? 1 })
+      : new THREE.LineBasicMaterial({ color, transparent: true, opacity: opts.opacity ?? 1 });
+    const l = new THREE.Line(g, m); l.frustumCulled = false;
+    return { l, pos, g, dashed: !!opts.dashed };
+  }
+  function commit(ln) { ln.g.attributes.position.needsUpdate = true; if (ln.dashed) ln.l.computeLineDistances(); }
+
+  function axes(parent, names, colors, len = 5) {
+    [[1, 0, 0], [0, 1, 0], [0, 0, 1]].forEach((v, i) => {
+      const d = new THREE.Vector3(...v);
+      const ln = line(colors[i], 2, { opacity: 0.5 });
+      ln.pos.set([-d.x * len, -d.y * len, -d.z * len, d.x * len, d.y * len, d.z * len]); commit(ln);
+      parent.add(ln.l);
+      const lb = label(names[i], hex(colors[i]));
+      lb.position.copy(d).multiplyScalar(len + 0.4); parent.add(lb);
+    });
+  }
+
+  // ---------------- plane-wave view ----------------
+  const W = new THREE.Group(); scene.add(W);
+  axes(W, ['x', 'y', 'z'], [COL.faint, COL.faint, COL.faint]);
+
+  const kArrow = arrow(COL.amber, 0.045); W.add(kArrow);
+  const kLabel = label("k", hex(COL.amber), 0.032); W.add(kLabel);
+  const kAxis = line(COL.amber, 2, { opacity: 0.3, dashed: true }); W.add(kAxis.l);
+
+  const PL = 4.4, NPL = 18;
+  const planeG = new THREE.PlaneGeometry(PL, PL), planeEdge = new THREE.EdgesGeometry(planeG);
+  const mats = {
+    crest: new THREE.MeshBasicMaterial({ color: COL.e, transparent: true, opacity: 0.10, side: THREE.DoubleSide, depthWrite: false }),
+    trough: new THREE.MeshBasicMaterial({ color: COL.muted, transparent: true, opacity: 0.05, side: THREE.DoubleSide, depthWrite: false }),
+    crestE: new THREE.LineBasicMaterial({ color: COL.e, transparent: true, opacity: 0.55 }),
+    troughE: new THREE.LineBasicMaterial({ color: COL.muted, transparent: true, opacity: 0.35 })
+  };
+  const planes = [];
+  const planesG = new THREE.Group(); W.add(planesG);
+  for (let i = 0; i < NPL; i++) {
+    const h = new THREE.Group(), m = new THREE.Mesh(planeG, mats.crest), e = new THREE.LineSegments(planeEdge, mats.crestE);
+    h.add(m, e); h.visible = false; planesG.add(h); planes.push({ h, m, e });
+  }
+
+  const probe = new THREE.Group(); W.add(probe);
+  const probeFrame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(4.6, 4.6)), new THREE.LineBasicMaterial({ color: COL.text, transparent: true, opacity: 0.8 }));
+  probe.add(probeFrame);
+  const gridArrows = [];
+  for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
+    const a = arrow(COL.e, 0.028); probe.add(a);
+    gridArrows.push({ a, u: -1.7 + i * 0.85, v: -1.7 + j * 0.85 });
+  }
+
+  const NR = 160, NA = 25, HALF = 4.6, AMP = 1.4;   // c = 1, so |B| = |E| and both get the same amplitude
+  const rayE = new THREE.Group(), rayB = new THREE.Group(); W.add(rayE, rayB);
+  const eCurve = line(COL.e, NR), bCurve = line(COL.b, NR); rayE.add(eCurve.l); rayB.add(bCurve.l);
+  const eArr = [], bArr = [];
+  for (let i = 0; i < NA; i++) { const a = arrow(COL.e, 0.022); rayE.add(a); eArr.push(a); const b = arrow(COL.b, 0.022); rayB.add(b); bArr.push(b); }
+
+  const Zv = new THREE.Vector3(0, 0, 1), Yv = new THREE.Vector3(0, 1, 0), Xv = new THREE.Vector3(1, 0, 0);
+  function basis() {
+    const p = THREE.MathUtils.degToRad(S.phi), t = THREE.MathUtils.degToRad(S.theta);
+    const k = new THREE.Vector3(Math.cos(t) * Math.cos(p), Math.sin(t), Math.cos(t) * Math.sin(p));
+    const ref = Math.abs(k.y) < 0.95 ? Yv : Xv;
+    const tmp = new THREE.Vector3().crossVectors(k, ref).normalize();
+    const e = new THREE.Vector3().crossVectors(tmp, k).normalize();
+    const b = new THREE.Vector3().crossVectors(k, e).normalize();   // k x E points along B
+    return { k, e, b };
+  }
+
+  const _o = new THREE.Vector3(), _c = new THREE.Vector3();
+  function drawWave() {
+    const k = kOf(), wt = S.phase, { k: kh, e: eh, b: bh } = basis();
+    const L = Math.min(3.2, Math.max(1.2, k));
+    setArrow(kArrow, _o.set(0, 0, 0), kh, L);
+    kLabel.position.copy(kh).multiplyScalar(L + 0.4);
+    kAxis.pos.set([-kh.x * 5, -kh.y * 5, -kh.z * 5, kh.x * 5, kh.y * 5, kh.z * 5]); commit(kAxis);
+    const q = new THREE.Quaternion().setFromUnitVectors(Zv, kh);
+
+    planesG.visible = S.planes;
+    if (S.planes) {   // k s - wt + alpha = m pi: crests for even m, troughs for odd m
+      const sh = wt - S.alpha;
+      const m0 = Math.ceil((-k * HALF - sh) / Math.PI), m1 = Math.floor((k * HALF - sh) / Math.PI);
+      let i = 0;
+      for (let m = m0; m <= m1 && i < NPL; m++, i++) {
+        const crest = ((m % 2) + 2) % 2 === 0, P = planes[i];
+        P.h.visible = true; P.h.position.copy(kh).multiplyScalar((m * Math.PI + sh) / k); P.h.quaternion.copy(q);
+        P.m.material = crest ? mats.crest : mats.trough; P.e.material = crest ? mats.crestE : mats.troughE;
+      }
+      for (; i < NPL; i++) planes[i].h.visible = false;
+    }
+
+    probe.visible = S.grid;
+    if (S.grid) {
+      _c.copy(kh).multiplyScalar(S.probe);
+      probeFrame.position.copy(_c); probeFrame.quaternion.copy(q);
+      const v = 1.1 * Math.cos(k * S.probe - wt + S.alpha);
+      for (const g of gridArrows) setArrow(g.a, _o.copy(_c).addScaledVector(eh, g.u).addScaledVector(bh, g.v), eh, v);
+    }
+
+    const ray = (grp, curve, arrs, dir, show) => {
+      grp.visible = show; if (!show) return;
+      for (let i = 0; i < NR; i++) {
+        const s = -HALF + 2 * HALF * i / (NR - 1), v = AMP * Math.cos(k * s - wt + S.alpha);
+        curve.pos[3 * i] = kh.x * s + dir.x * v; curve.pos[3 * i + 1] = kh.y * s + dir.y * v; curve.pos[3 * i + 2] = kh.z * s + dir.z * v;
+      }
+      commit(curve);
+      arrs.forEach((a, i) => {
+        const s = -HALF + 2 * HALF * i / (NA - 1);
+        setArrow(a, _o.copy(kh).multiplyScalar(s), dir, AMP * Math.cos(k * s - wt + S.alpha));
+      });
+    };
+    ray(rayE, eCurve, eArr, eh, S.ray);
+    ray(rayB, bCurve, bArr, bh, S.bfield);
+  }
+
+  // ---------------- complex-form view ----------------
+  const X = new THREE.Group(); X.visible = false; scene.add(X);
+  axes(X, ['x', 'Re ψ', 'Im ψ'], [COL.faint, COL.e, COL.muted], 3.4);
+
+  const R = 1.45, WALL = -2.4, NH = 200, NHA = 28;
+  const wallRe = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(9.4, 3.4)), new THREE.LineBasicMaterial({ color: COL.e, transparent: true, opacity: 0.25 }));
+  wallRe.position.z = WALL; X.add(wallRe);
+  const wallIm = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(9.4, 3.4)), new THREE.LineBasicMaterial({ color: COL.muted, transparent: true, opacity: 0.2 }));
+  wallIm.rotation.x = Math.PI / 2; wallIm.position.y = WALL; X.add(wallIm);
+
+  const helix = line(COL.text, NH), reC = line(COL.e, NH), imC = line(COL.muted, NH, { dashed: true });
+  X.add(helix.l, reC.l, imC.l);
+  const spokes = [];
+  for (let i = 0; i < NHA; i++) { const a = arrow(COL.faint, 0.016); X.add(a); spokes.push(a); }
+
+  const ph = new THREE.Group(); X.add(ph);
+  const ring = line(COL.amber, 65, { opacity: 0.6 });
+  for (let i = 0; i <= 64; i++) { const a = TAU * i / 64; ring.pos.set([0, R * Math.cos(a), R * Math.sin(a)], 3 * i); }
+  commit(ring); ph.add(ring.l);
+  const phArrow = arrow(COL.amber, 0.04); ph.add(phArrow);
+  const drop = line(COL.e, 2, { dashed: true, opacity: 0.9 }); ph.add(drop.l);
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 12), new THREE.MeshBasicMaterial({ color: COL.e })); ph.add(dot);
+  const phLabel = label("|ψ| = 1", hex(COL.amber), 0.024); phLabel.position.set(0, R + 0.45, 0); ph.add(phLabel);
+
+  function drawComplex() {
+    const k = kOf(), wt = S.phase;
+    for (let i = 0; i < NH; i++) {
+      const x = -HALF + 2 * HALF * i / (NH - 1), p = k * x - wt + S.alpha, re = R * Math.cos(p), im = R * Math.sin(p);
+      helix.pos.set([x, re, im], 3 * i); reC.pos.set([x, re, WALL], 3 * i); imC.pos.set([x, WALL, im], 3 * i);
+    }
+    commit(helix); commit(reC); commit(imC);
+    spokes.forEach((a, i) => {
+      const x = -HALF + 2 * HALF * i / (NHA - 1), p = k * x - wt + S.alpha;
+      setArrow(a, _o.set(x, 0, 0), _c.set(0, Math.cos(p), Math.sin(p)), R);
+    });
+    ph.position.x = S.x0;
+    const p0 = k * S.x0 - wt + S.alpha, re0 = R * Math.cos(p0), im0 = R * Math.sin(p0);
+    setArrow(phArrow, _o.set(0, 0, 0), _c.set(0, Math.cos(p0), Math.sin(p0)), R);
+    drop.pos.set([0, re0, im0, 0, re0, WALL]); commit(drop);
+    dot.position.set(0, re0, WALL);
+  }
+
+  // ---------------- text: equation, legend, notes ----------------
+  const $ = id => document.getElementById(id);
+  const f2 = v => v.toFixed(2);
+  const sw = (c, dashed) => `<i style="background:${dashed ? 'none' : c};${dashed ? `border-top:2px dashed ${c};height:0` : ''}"></i>`;
+
+  function refreshText() {
+    const k = kOf(), w = omegaOf(k);
+    if (S.view === 'wave') {
+      const { k: kh } = basis();
+      tex(String.raw`\vec E(\vec r,t)=\vec E_0\cos\!\left(\vec k\cdot\vec r-\omega t+\alpha\right)`, $('eq-main'));
+      $('eq-sub').innerHTML = `<span>k = (${f2(kh.x * k)}, ${f2(kh.y * k)}, ${f2(kh.z * k)})</span><span>|k| = ${f2(k)}</span><span>ω = c|k| = ${f2(w)}</span>`;
+      $('legend').innerHTML =
+        `<span>${sw(hex(COL.amber))}k, direction of travel</span>` +
+        `<span>${sw(hex(COL.e))}E, and crest planes</span>` +
+        `<span>${sw(hex(COL.muted))}trough planes</span>` +
+        (S.bfield ? `<span>${sw(hex(COL.b))}B</span>` : '');
+    } else {
+      tex(String.raw`\psi(x,t)=e^{i(kx-\omega t+\alpha)}=\textcolor{${hex(COL.e)}}{\cos\Phi}+i\sin\Phi`, $('eq-main'));
+      $('eq-sub').innerHTML = `<span>k = ${f2(k)}</span><span>ω = ${f2(w)}</span><span>v<sub>phase</sub> = ω/k = ${f2(w / k)}</span>`;
+      $('legend').innerHTML =
+        `<span>${sw(hex(COL.text))}ψ, the helix</span>` +
+        `<span>${sw(hex(COL.e))}Re ψ</span>` +
+        `<span>${sw(hex(COL.muted), true)}Im ψ</span>` +
+        `<span>${sw(hex(COL.amber))}phasor at x₀</span>`;
+    }
+    $('o-lambda').textContent = `${f2(S.lambda)}  ·  k = ${f2(k)}`;
+    $('o-alpha').textContent = `${f2(S.alpha)} rad`;
+    $('o-phi').textContent = `${S.phi}°`;
+    $('o-theta').textContent = `${S.theta}°`;
+    $('o-probe').textContent = f2(S.probe);
+    $('o-x0').textContent = f2(S.x0);
+  }
+
+  function staticText() {
+    tex(String.raw`\vec B=\tfrac1c\,\hat k\times\vec E`, $('tex-b'));
+    $('note-probe').innerHTML = '';
+    const n1 = document.createElement('span'); tex(String.raw`\vec k\cdot\vec r=\text{const}`, n1);
+    $('note-probe').append('Every arrow on the plane is the same: the field is uniform on each plane ', n1, ', hence the name.');
+    setDispNote();
+    const n3 = document.createElement('span'); tex(String.raw`|\psi(x_0,t)|=1`, n3);
+    $('note-phasor').append('The phasor turns, but its length stays ', n3, '. Only its shadow on the Re wall goes up and down.');
+  }
+  function setDispNote() {
+    const n = $('note-disp'); n.innerHTML = '';
+    const a = document.createElement('span');
+    if (S.disp === 'em') { tex(String.raw`\omega=ck`, a); n.append(a, ': every wavelength moves at the same speed c = 1.'); }
+    else { tex(String.raw`\omega=\frac{\hbar k^2}{2m}`, a); n.append(a, ' (here ħ = m = 1): the phase speed ω/k = k/2 depends on the wavelength.'); }
+  }
+
+  // ---------------- controls ----------------
+  function setView(v) {
+    S.view = v;
+    W.visible = v === 'wave'; X.visible = v === 'complex';
+    $('tab-wave').setAttribute('aria-selected', v === 'wave');
+    $('tab-complex').setAttribute('aria-selected', v === 'complex');
+    $('ctl-wave').hidden = v !== 'wave'; $('ctl-complex').hidden = v !== 'complex';
+    history.replaceState(null, '', v === 'complex' ? '#complex' : location.pathname + location.search);
+    resetCamera(); refreshText();
+  }
+  $('tab-wave').onclick = () => setView('wave');
+  $('tab-complex').onclick = () => setView('complex');
+
+  function setPlaying(p) { S.playing = p; $('play').textContent = p ? 'Pause' : 'Play'; }
+  $('play').onclick = () => setPlaying(!S.playing);
+  addEventListener('keydown', e => {
+    if (e.code === 'Space' && !/INPUT|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); setPlaying(!S.playing); }
+  });
+
+  const bind = (id, key, after) => $(id).addEventListener('input', e => { S[key] = parseFloat(e.target.value); after && after(); refreshText(); });
+  bind('s-lambda', 'lambda'); bind('s-alpha', 'alpha'); bind('s-phi', 'phi'); bind('s-theta', 'theta');
+  bind('s-probe', 'probe'); bind('s-x0', 'x0');
+  bind('s-speed', 'speed', () => { $('o-speed').textContent = `${S.speed.toFixed(1)}×`; });
+  $('s-t').addEventListener('input', e => { S.phase = parseFloat(e.target.value) * TAU; });
+  $('snap').onclick = () => { S.phi = 0; S.theta = 0; $('s-phi').value = 0; $('s-theta').value = 0; refreshText(); };
+
+  [['c-planes', 'planes'], ['c-grid', 'grid'], ['c-ray', 'ray'], ['c-b', 'bfield']]
+    .forEach(([id, key]) => $(id).addEventListener('change', e => { S[key] = e.target.checked; refreshText(); }));
+
+  function setDisp(d) {
+    S.disp = d;
+    $('d-em').setAttribute('aria-pressed', d === 'em'); $('d-qm').setAttribute('aria-pressed', d === 'qm');
+    setDispNote(); refreshText();
+  }
+  $('d-em').onclick = () => setDisp('em');
+  $('d-qm').onclick = () => setDisp('qm');
+
+  // ---------------- loop ----------------
+  function resize() {
+    const w = host.clientWidth, h = host.clientHeight;
+    if (!w || !h) return;
+    camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h, false);
+  }
+  new ResizeObserver(resize).observe(host);
+
+  let last = performance.now();
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (S.playing) {
+      // one period T takes 2 s at speed 1, whatever lambda is
+      S.phase = (S.phase + dt * S.speed * Math.PI) % TAU;
+      $('s-t').value = S.phase / TAU;
+    }
+    $('o-t').textContent = (S.phase / TAU).toFixed(2);
+    stepCamera();
+    S.view === 'wave' ? drawWave() : drawComplex();
+    renderer.render(scene, camera);
+  }
+
+  staticText();
+  setPlaying(S.playing);
+  setView(S.view);
+  resize();
+  requestAnimationFrame(frame);
+}
+// the 3D labels are drawn on canvases, so Plex Mono must be loaded first
+Promise.all([document.fonts.load('italic 500 64px "IBM Plex Mono"'), document.fonts.ready]).finally(main);
+</script>
+</body>
+</html>
