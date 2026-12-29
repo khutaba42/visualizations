@@ -3,942 +3,774 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Method of Characteristic Lines</title>
+<title>Characteristic Lines</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500&family=Source+Serif+4:ital,wght@0,300;0,400;1,300&display=swap');
-
+  :root {
+    color-scheme: dark;
+    --page: #0b0b10; --raised: #1a1a23; --edge: #6f6f84; --ink: #ececf4; --dim: #aaaabc;
+    --line: #ff6b8a; --surface: #6ce890; --start: #ffb864; --arrow: #7fb0ff;
+    --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace; --serif: 'Source Serif 4', Georgia, serif;
+  }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-
   body {
-    background: #0a0a0f;
-    color: #c8c8d0;
-    font-family: 'JetBrains Mono', monospace;
-    overflow: hidden;
-    height: 100vh;
+    display: grid; grid-template: auto 1fr / 384px minmax(0, 1fr); column-gap: 36px; padding: 0 28px; min-height: 100vh;
+    background: var(--page); color: var(--ink); font: 14px/1.5 var(--mono);
   }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  html { scrollbar-gutter: stable; }
+  sub { font-size: max(12px, 0.72em); line-height: 0; }
+  sup { font-size: 12px; line-height: 0; }
 
-  #canvas-container {
-    width: 100vw;
-    height: 100vh;
-    position: relative;
+  /* ── The story ── */
+  .back { display: inline-block; margin-top: 16px; padding: 4px 0; color: var(--dim); font-size: 13px; text-decoration: none; }
+  .back:hover { color: var(--ink); }
+  h1 { font-size: 25px; font-weight: 700; line-height: 1.25; margin-top: 8px; }
+  .lead { font: 17px/1.45 var(--serif); color: #cfcfdb; margin-top: 8px; }
+  .lead b { font-weight: 600; }
+  .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 16px; list-style: none; }
+  .steps button {
+    display: flex; gap: 8px; width: 100%; height: 100%; min-height: 40px; align-items: center; padding: 6px 10px; text-align: left;
+    background: var(--raised); border: 0; border-left: 3px solid transparent; border-radius: 4px; font-size: 13px; line-height: 1.3; cursor: pointer;
   }
+  .steps span { color: var(--dim); }
+  .steps button:hover { background: #262632; }
+  .steps button[aria-pressed="true"] { background: #33202a; border-left-color: var(--line); }
+  .steps button[aria-pressed="true"] span { color: var(--line); }
+  .note { font: 18px/1.45 var(--serif); margin-top: 14px; min-height: 8.8em; text-wrap: pretty; }
+  .note b { display: block; font-weight: 600; font-size: 19px; }
 
-  canvas { display: block; }
-
-  /* ─── Controls Panel ─── */
-  .controls {
-    position: absolute;
-    top: 20px;
-    left: 20px;
-    background: rgba(10,10,18,0.90);
-    backdrop-filter: blur(14px);
-    border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 12px;
-    padding: 20px 24px;
-    min-width: 320px;
-    max-height: calc(100vh - 40px);
-    overflow-y: auto;
-    z-index: 10;
+  /* ── The equation and the settings ── */
+  .panel { padding: 14px 0 24px; }
+  h2 { font-size: 14px; font-weight: 700; }
+  select, .panel input[type="text"], .panel input[type="number"] {
+    width: 100%; height: 36px; padding: 0 9px; background: var(--raised); border: 1px solid var(--edge); border-radius: 4px; font-size: 14px;
   }
+  .panel input[aria-invalid="true"] { border-color: var(--line); box-shadow: 0 0 0 1px var(--line); }
+  .panel h2 + select { margin-top: 6px; }
+  .equation { display: flex; align-items: center; gap: 7px; margin-top: 8px; font-size: 16px; white-space: nowrap; }
+  .equation input { flex: 1 1 0; min-width: 0; text-align: center; }
+  .error { color: #ff9db1; font-size: 13px; margin-top: 8px; }
+  .error:empty { display: none; }
+  details { border-top: 1px solid #2b2b37; margin-top: 12px; padding-top: 10px; }
+  details + details { margin-top: 10px; }
+  summary { cursor: pointer; font-weight: 700; padding: 2px 0; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0 4px; }
+  .fields label { font-size: 13px; color: var(--dim); }
+  .fields label > * { display: block; margin-top: 3px; color: var(--ink); }
+  .fields .wide { grid-column: 1 / -1; }
+  .fields .check { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: 14px; cursor: pointer; }
+  .fields .check > * { margin: 0; flex: none; }
+  .check input { width: 17px; height: 17px; accent-color: var(--ink); }
+  .check i { width: 16px; height: 4px; border-radius: 2px; background: currentColor; }
+  .maths p { font: 16px/1.45 var(--serif); margin-top: 8px; color: #dcdce6; }
+  .maths code { font: 14px var(--mono); color: var(--ink); }
 
-  .controls::-webkit-scrollbar { width: 4px; }
-  .controls::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+  /* ── The picture ── */
+  .graph { grid-column: 2; grid-row: 1 / 3; position: sticky; top: 0; height: 100vh; min-height: 520px; display: flex; flex-direction: column; padding: 14px 0 14px; }
+  .bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 20px; min-height: 40px; }
+  #equation { font-size: 23px; font-weight: 500; }
+  .views { display: flex; gap: 4px; }
+  .views button { white-space: nowrap; height: 32px; padding: 0 11px; background: var(--raised); border: 0; border-radius: 4px; font-size: 13px; cursor: pointer; }
+  .views button:hover { background: #262632; }
+  .views button[aria-pressed="true"] { background: #3a3a4a; }
+  .stage { position: relative; flex: 1; min-height: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; border-radius: 4px; }
+  canvas.dot { cursor: pointer; }
+  canvas.turning { cursor: grabbing; }
+  .hint { font-size: 13px; color: var(--dim); text-align: center; }
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 36px; margin-top: 8px; }
+  .slide label { display: flex; justify-content: space-between; gap: 0 12px; font-weight: 700; white-space: nowrap; }
+  .slide output { font-weight: 400; }
+  .slide div { display: flex; align-items: center; gap: 12px; height: 40px; }
+  #play { flex: none; width: 88px; height: 34px; background: var(--surface); color: #08170d; border: 0; border-radius: 4px; font-weight: 700; cursor: pointer; }
+  #play:hover { background: #8df2ab; }
+  input[type="range"] { flex: 1; width: 100%; min-width: 0; height: 32px; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; }
+  input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--c); }
+  input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--c); }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%; background: #fff; border: 4px solid var(--c); }
+  input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 4px solid var(--c); }
 
-  .controls h1 {
-    font-family: 'Source Serif 4', serif;
-    font-weight: 300;
-    font-size: 17px;
-    color: #e8e8f0;
-    margin-bottom: 2px;
-    letter-spacing: 0.5px;
+  @media (min-width: 621px) and (max-width: 1180px) { .slide label { display: grid; } }   /* always two rows here, so the picture never changes size */
+  @media (max-width: 1180px) { body { grid-template-columns: 340px minmax(0, 1fr); column-gap: 24px; padding: 0 20px; } }
+  @media (max-width: 900px) {
+    body { display: block; padding: 0 16px; }
+    .note { min-height: 7.4em; }
+    .graph { position: static; height: auto; min-height: 0; padding-top: 14px; }
+    .stage { flex: none; height: clamp(290px, 84vw, 500px); }
+    .panel { margin-top: 12px; }
   }
-
-  .controls .subtitle {
-    font-size: 11px;
-    color: #666;
-    margin-bottom: 16px;
-    font-weight: 300;
-  }
-
-  .section-title {
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
-    color: #6c8aff;
-    margin: 14px 0 8px;
-    padding-top: 10px;
-    border-top: 1px solid rgba(255,255,255,0.05);
-  }
-
-  .field {
-    margin-bottom: 10px;
-  }
-
-  .field label {
-    display: block;
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
-    color: #888;
-    margin-bottom: 5px;
-  }
-
-  .field select, .field input[type="text"], .field input[type="number"] {
-    width: 100%;
-    background: rgba(255,255,255,0.04);
-    border: 1px solid rgba(255,255,255,0.08);
-    color: #ddd;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 13px;
-    padding: 8px 10px;
-    border-radius: 6px;
-    outline: none;
-    transition: border-color 0.2s;
-  }
-
-  .field select:focus, .field input:focus {
-    border-color: rgba(120,140,255,0.4);
-  }
-
-  .field select option {
-    background: #16161e;
-  }
-
-  .row {
-    display: flex;
-    gap: 8px;
-  }
-
-  .row > .field { flex: 1; }
-
-  /* ─── Toggle Switches ─── */
-  .toggle-group {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .toggle-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-  }
-
-  .toggle-label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    color: #bbb;
-  }
-
-  .toggle-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    flex-shrink: 0;
-  }
-
-  .toggle-switch {
-    position: relative;
-    width: 36px;
-    height: 20px;
-    flex-shrink: 0;
-  }
-
-  .toggle-switch input {
-    opacity: 0;
-    width: 0;
-    height: 0;
-  }
-
-  .toggle-slider {
-    position: absolute;
-    cursor: pointer;
-    inset: 0;
-    background: rgba(255,255,255,0.08);
-    border-radius: 10px;
-    transition: 0.25s;
-  }
-
-  .toggle-slider::before {
-    content: '';
-    position: absolute;
-    height: 14px;
-    width: 14px;
-    left: 3px;
-    bottom: 3px;
-    background: #666;
-    border-radius: 50%;
-    transition: 0.25s;
-  }
-
-  .toggle-switch input:checked + .toggle-slider {
-    background: rgba(108,138,255,0.3);
-  }
-
-  .toggle-switch input:checked + .toggle-slider::before {
-    transform: translateX(16px);
-    background: #6c8aff;
-  }
-
-  /* ─── Equation Display ─── */
-  .equation-display {
-    font-family: 'Source Serif 4', serif;
-    font-style: italic;
-    font-size: 14px;
-    color: #b0b0d0;
-    padding: 10px 0 6px;
-    text-align: center;
-    border-top: 1px solid rgba(255,255,255,0.05);
-    margin-top: 10px;
-    line-height: 1.6;
-  }
-
-  /* ─── Info panel ─── */
-  .info {
-    position: absolute;
-    bottom: 20px;
-    right: 20px;
-    background: rgba(10,10,18,0.85);
-    backdrop-filter: blur(12px);
-    border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 10px;
-    padding: 14px 18px;
-    font-size: 11px;
-    color: #777;
-    z-index: 10;
-    max-width: 240px;
-    line-height: 1.5;
-  }
-
-  /* ─── Legend ─── */
-  .legend {
-    position: absolute;
-    bottom: 20px;
-    left: 20px;
-    background: rgba(10,10,18,0.85);
-    backdrop-filter: blur(12px);
-    border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 10px;
-    padding: 14px 18px;
-    font-size: 11px;
-    z-index: 10;
-  }
-
-  .legend-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 5px;
-    color: #aaa;
-  }
-  .legend-item:last-child { margin-bottom: 0; }
-
-  .legend-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    flex-shrink: 0;
-  }
-
-  .btn {
-    background: rgba(108,138,255,0.15);
-    border: 1px solid rgba(108,138,255,0.25);
-    color: #8aa4ff;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 11px;
-    padding: 7px 14px;
-    border-radius: 6px;
-    cursor: pointer;
-    transition: all 0.2s;
-    width: 100%;
-    margin-top: 6px;
-  }
-  .btn:hover {
-    background: rgba(108,138,255,0.25);
-    border-color: rgba(108,138,255,0.4);
+  @media (max-width: 620px) {
+    .controls { grid-template-columns: 1fr; }
+    #equation { font-size: 20px; }
+    .views button { padding: 0 9px; }
+    .steps button { padding: 6px 6px 6px 8px; gap: 6px; }
   }
 </style>
 </head>
 <body>
 
-<div id="canvas-container"></div>
+<section>
+  <a class="back" href="../../../index.html">← All visualizations</a>
+  <h1>Characteristic lines</h1>
+  <p class="lead">u(x, y) is a height above the x–y plane, and we know it only on one <b style="color:var(--start)">starting curve</b>. <b style="color:var(--line)">Characteristic lines</b> carry it to the rest and build the <b style="color:var(--surface)">solution surface</b>.</p>
+  <ol class="steps" aria-label="Try this">
+    <li><button type="button" data-step="one"><span>1</span>Follow one line</button></li>
+    <li><button type="button" data-step="all"><span>2</span>Slide the curve</button></li>
+    <li><button type="button" data-step="fast"><span>3</span>Double the speed</button></li>
+    <li><button type="button" data-step="fade"><span>4</span>Let u fade</button></li>
+  </ol>
+  <p class="note" id="note" aria-live="polite"></p>
+</section>
 
-<div class="controls">
-  <h1>Characteristic Lines</h1>
-  <div class="subtitle">Method of Characteristics for Quasi-linear First-Order PDEs</div>
-
-  <div class="section-title">PDE Preset</div>
-  <div class="field">
-    <label>Equation</label>
-    <select id="preset-select">
-      <option value="transport">Transport: u_x + u_y = 0</option>
-      <option value="burgers">Burgers: u·u_x + u_y = 0</option>
-      <option value="linear-growth">Linear growth: u_x + u_y = u</option>
-      <option value="variable-speed">Variable speed: x·u_x + u_y = 0</option>
-      <option value="decay">Decay: u_x + u_y = −u</option>
-      <option value="custom" selected>Custom</option>
-    </select>
-  </div>
-
-  <div class="section-title">Coefficients a(x,y,u), b(x,y,u), c(x,y,u)</div>
-  <div class="field">
-    <label>a(x, y, u)</label>
-    <input type="text" id="input-a" value="1">
-  </div>
-  <div class="field">
-    <label>b(x, y, u)</label>
-    <input type="text" id="input-b" value="1">
-  </div>
-  <div class="field">
-    <label>c(x, y, u)</label>
-    <input type="text" id="input-c" value="0">
-  </div>
-
-  <div class="section-title">Initial Curve (Cauchy data)</div>
-  <div class="field">
-    <label>Parameterization</label>
-    <select id="initial-curve-select">
-      <option value="x-axis">Along x-axis: (s, 0, g(s))</option>
-      <option value="y-axis">Along y-axis: (0, s, g(s))</option>
-      <option value="diagonal">Diagonal: (s, s, g(s))</option>
-      <option value="custom-curve">Custom</option>
-    </select>
-  </div>
-  <div class="row" id="custom-curve-fields" style="display:none;">
-    <div class="field">
-      <label>x₀(s)</label>
-      <input type="text" id="ic-x" value="s">
-    </div>
-    <div class="field">
-      <label>y₀(s)</label>
-      <input type="text" id="ic-y" value="0">
+<section class="graph">
+  <div class="bar">
+    <div id="equation"></div>
+    <div class="views" role="group" aria-label="View">
+      <button type="button" data-view="3d">3D</button>
+      <button type="button" data-view="above">From above</button>
+      <button type="button" data-view="front">From front</button>
+      <button type="button" data-zoom="0.8" aria-label="Zoom out">−</button>
+      <button type="button" data-zoom="1.25" aria-label="Zoom in">+</button>
     </div>
   </div>
-  <div class="field">
-    <label>u₀(s) = g(s)</label>
-    <input type="text" id="ic-u" value="sin(s)">
-  </div>
-
-  <div class="row">
-    <div class="field">
-      <label>s range min</label>
-      <input type="number" id="s-min" value="-3" step="0.5">
+  <div class="stage"><canvas id="plot" tabindex="0" role="img"></canvas></div>
+  <p class="hint">Drag a white dot, or turn the picture.</p>
+  <div class="controls">
+    <div class="slide" style="--c:var(--start)">
+      <label for="s">Which line <output id="s-out"></output></label>
+      <div><input type="range" id="s" step="any"></div>
     </div>
-    <div class="field">
-      <label>s range max</label>
-      <input type="number" id="s-max" value="3" step="0.5">
+    <div class="slide" style="--c:var(--surface)">
+      <label for="t">How far along it <output id="t-out"></output></label>
+      <div><button type="button" id="play">Play</button><input type="range" id="t" step="any"></div>
     </div>
   </div>
+</section>
 
-  <div class="field">
-    <label># of lines</label>
-    <input type="number" id="num-lines" value="20" min="2" max="80" step="1">
+<section class="panel">
+  <h2 id="eq-head">The equation</h2>
+  <select id="preset" aria-labelledby="eq-head" autocomplete="off">
+    <option value="transport">Transport: u_x + u_y = 0</option>
+    <option value="fast">Transport, faster: 2u_x + u_y = 0</option>
+    <option value="variable">Variable speed: x·u_x + u_y = 0</option>
+    <option value="burgers">Burgers: u·u_x + u_y = 0</option>
+    <option value="growth">Linear growth: u_x + u_y = u</option>
+    <option value="decay">Decay: u_x + u_y = −u</option>
+    <option value="custom">Custom: type your own below</option>
+  </select>
+  <div class="equation">
+    <input type="text" id="a" aria-label="a, the coefficient of u x" spellcheck="false" autocomplete="off" autocapitalize="off"><span>u<sub>x</sub> +</span>
+    <input type="text" id="b" aria-label="b, the coefficient of u y" spellcheck="false" autocomplete="off" autocapitalize="off"><span>u<sub>y</sub> =</span>
+    <input type="text" id="c" aria-label="c, the right side" spellcheck="false" autocomplete="off" autocapitalize="off">
   </div>
-  <div class="row">
-    <div class="field">
-      <label>t min</label>
-      <input type="number" id="t-min" value="0" min="-10" max="10" step="0.1">
-    </div>
-    <div class="field">
-      <label>t max</label>
-      <input type="number" id="t-max" value="3" min="-10" max="10" step="0.1">
-    </div>
-  </div>
+  <p class="error" id="error" role="alert"></p>
 
-  <div class="section-title">Visibility</div>
-  <div class="toggle-group">
-    <div class="toggle-row">
-      <span class="toggle-label"><span class="toggle-dot" style="background:#ff6b8a;"></span>Characteristic Lines</span>
-      <label class="toggle-switch"><input type="checkbox" id="show-chars" checked><span class="toggle-slider"></span></label>
+  <details>
+    <summary>Starting curve and ranges</summary>
+    <div class="fields">
+      <label class="wide">Where the curve lies
+        <select id="curve" autocomplete="off">
+          <option value="x-axis">Along the x-axis: (s, 0)</option>
+          <option value="y-axis">Along the y-axis: (0, s)</option>
+          <option value="diagonal">Diagonal: (s, s)</option>
+          <option value="custom">Custom: x₀(s), y₀(s)</option>
+        </select>
+      </label>
+      <label class="own">x₀(s)<input type="text" id="x0" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
+      <label class="own">y₀(s)<input type="text" id="y0" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
+      <label class="wide">Its height u₀(s), for example sin(s) or exp(-s^2)<input type="text" id="u0" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
+      <label>s from<input type="number" id="s0" step="0.5"></label>
+      <label>s to<input type="number" id="s1" step="0.5"></label>
+      <label>t from (0 or less)<input type="number" id="t0" min="-10" max="0" step="0.1"></label>
+      <label>t to (0 or more)<input type="number" id="t1" min="0" max="10" step="0.1"></label>
     </div>
-    <div class="toggle-row">
-      <span class="toggle-label"><span class="toggle-dot" style="background:#6ce890;"></span>Solution Surface</span>
-      <label class="toggle-switch"><input type="checkbox" id="show-surface" checked><span class="toggle-slider"></span></label>
+  </details>
+  <details>
+    <summary>What to show</summary>
+    <div class="fields">
+      <label class="check"><input type="checkbox" id="show-lines"><i style="color:var(--line)"></i>All the lines, not only one</label>
+      <label class="check"><input type="checkbox" id="show-surface"><i style="color:var(--surface)"></i>Solution surface</label>
+      <label class="check"><input type="checkbox" id="show-start"><i style="color:var(--start)"></i>Starting curve</label>
+      <label class="check"><input type="checkbox" id="show-floor"><i style="color:#8d5262"></i>Lines drawn on the x–y plane</label>
+      <label class="check"><input type="checkbox" id="show-arrows"><i style="color:var(--arrow)"></i>Direction arrows (a, b, c)</label>
+      <label>Number of lines<input type="number" id="n" min="2" max="80" step="1"></label>
+      <label>Surface strength<input type="range" id="opacity" min="0.05" max="0.8" step="0.05" style="--c:var(--surface)"></label>
     </div>
-    <div class="toggle-row">
-      <span class="toggle-label"><span class="toggle-dot" style="background:#64a0ff;"></span>Vector Field (a,b,c)</span>
-      <label class="toggle-switch"><input type="checkbox" id="show-vectors" checked><span class="toggle-slider"></span></label>
-    </div>
-    <div class="toggle-row">
-      <span class="toggle-label"><span class="toggle-dot" style="background:#ffb864;"></span>Initial Curve</span>
-      <label class="toggle-switch"><input type="checkbox" id="show-initial" checked><span class="toggle-slider"></span></label>
-    </div>
-    <div class="toggle-row">
-      <span class="toggle-label"><span class="toggle-dot" style="background:rgba(255,255,255,0.25);"></span>Projected Characteristics (xy)</span>
-      <label class="toggle-switch"><input type="checkbox" id="show-proj"><span class="toggle-slider"></span></label>
-    </div>
-  </div>
+  </details>
+  <details class="maths">
+    <summary>The maths</summary>
+    <p>Take any equation <code>a·u<sub>x</sub> + b·u<sub>y</sub> = c</code>. Start on the curve and move so that <code>dx/dt = a</code> and <code>dy/dt = b</code>. The chain rule gives <code>du/dt = a·u<sub>x</sub> + b·u<sub>y</sub> = c</code>.</p>
+    <p>So along this path u changes at the rate c, and if c = 0 it does not change at all. The path is a characteristic line (a curve, if a or b varies). It always points along (a, b, c). This is called the method of characteristics.</p>
+    <p id="exact"></p>
+    <p>a, b and c can use x, y and u. You can type <code>+ - * / ^</code>, <code>sin cos tan exp log sqrt abs tanh sign</code>, <code>pi</code>, <code>e</code>, and <code>x &gt; 0 ? 1 : 0</code> for a step.</p>
+    <p>On the picture, the arrow keys turn it, + and − zoom, and scrolling zooms.</p>
+  </details>
+</section>
 
-  <div class="field" style="margin-top:10px;">
-    <label>Surface Opacity</label>
-    <input type="range" id="surface-opacity" min="0.05" max="0.8" step="0.05" value="0.35" style="width:100%;accent-color:#6c8aff;">
-  </div>
-
-  <button class="btn" id="btn-update">Update Visualization</button>
-
-  <div class="equation-display" id="equation-display">
-    a·u<sub>x</sub> + b·u<sub>y</sub> = c
-  </div>
-</div>
-
-<div class="legend">
-  <div class="legend-item"><div class="legend-dot" style="background:#ff6b8a;"></div>Characteristic lines γ(t)</div>
-  <div class="legend-item"><div class="legend-dot" style="background:#6ce890;"></div>Solution surface z = u(x,y)</div>
-  <div class="legend-item"><div class="legend-dot" style="background:#64a0ff;"></div>Vector field (a, b, c)</div>
-  <div class="legend-item"><div class="legend-dot" style="background:#ffb864;"></div>Initial curve Γ</div>
-</div>
-
-<div class="info">
-  Drag to rotate · Scroll to zoom<br><br>
-  Characteristic lines are curves in (x, y, u) space whose tangent is parallel to (a, b, c) at every point.<br><br>
-  The solution surface is "stitched" from these curves.
-</div>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-// ─── Safe Math Parser ───
-function buildEvaluator(expr) {
-  // Sanitize and build a JS function from a math expression with variables x, y, u, s, t
-  let js = expr.trim()
-    .replace(/\^/g, '**')
-    .replace(/(?<![a-zA-Z])sin\b/g, 'Math.sin')
-    .replace(/(?<![a-zA-Z])cos\b/g, 'Math.cos')
-    .replace(/(?<![a-zA-Z])tan\b/g, 'Math.tan')
-    .replace(/(?<![a-zA-Z])exp\b/g, 'Math.exp')
-    .replace(/(?<![a-zA-Z])log\b/g, 'Math.log')
-    .replace(/(?<![a-zA-Z])abs\b/g, 'Math.abs')
-    .replace(/(?<![a-zA-Z])sqrt\b/g, 'Math.sqrt')
-    .replace(/(?<![a-zA-Z])pi\b/gi, 'Math.PI')
-    .replace(/(?<![a-zA-Z])e(?![a-zA-Z(])/g, 'Math.E');
-  try {
-    return new Function('x', 'y', 'u', 's', 't', `"use strict"; return (${js});`);
-  } catch(e) {
-    console.warn('Parse error:', expr, e);
-    return () => 0;
+/* ──── Reading a formula. Only the words listed here are let through; anything else is an error, never a silent 0. ──── */
+const FUNCS = { sin: 'sin', cos: 'cos', tan: 'tan', asin: 'asin', acos: 'acos', atan: 'atan', sinh: 'sinh', cosh: 'cosh', tanh: 'tanh', exp: 'exp', log: 'log', ln: 'log', sqrt: 'sqrt', abs: 'abs', sign: 'sign', min: 'min', max: 'max', floor: 'floor' };
+function compile(text, vars) {
+  const src = text.replace(/Math\./g, '').replace(/[−–]/g, '-').replace(/[·×]/g, '*').toLowerCase(), tokens = [];
+  for (const re = /\s*(?:(\d+\.?\d*(?:e[+-]?\d+)?|\.\d+(?:e[+-]?\d+)?)|([a-z]+)|(\*\*|[<>=]=|[-+*/^()<>?:,]))|\s*(\S)/g, all = src.matchAll(re); ;) {
+    const { value: m, done } = all.next();
+    if (done) break;
+    if (m[4]) throw new Error(`“${m[4]}” does not belong here`);
+    tokens.push(m[1] ? { n: m[1] } : m[2] ? { w: m[2] } : { o: m[3] === '**' ? '^' : m[3] });
   }
-}
-
-// ─── Config State ───
-let config = {
-  aExpr: '1', bExpr: '1', cExpr: '0',
-  icX: 's', icY: '0', icU: 'sin(s)',
-  sMin: -3, sMax: 3,
-  numLines: 20,
-  tMin: 0, tMax: 3,
-  showChars: true,
-  showSurface: true,
-  showVectors: true,
-  showInitial: true,
-  showProj: false,
-  surfaceOpacity: 0.35
-};
-
-// ─── Presets ───
-const presets = {
-  'transport':      { a: '1', b: '1', c: '0' },
-  'burgers':        { a: 'u', b: '1', c: '0' },
-  'linear-growth':  { a: '1', b: '1', c: 'u' },
-  'variable-speed': { a: 'x', b: '1', c: '0' },
-  'decay':          { a: '1', b: '1', c: '-u' },
-};
-
-const initialCurves = {
-  'x-axis':   { x: 's', y: '0' },
-  'y-axis':   { x: '0', y: 's' },
-  'diagonal':  { x: 's', y: 's' },
-};
-
-// ─── Three.js Setup ───
-const container = document.getElementById('canvas-container');
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
-camera.position.set(6, 5, 6);
-camera.lookAt(0, 0, 0);
-
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setClearColor(0x0a0a0f);
-container.appendChild(renderer.domElement);
-
-// Simple orbit controls (manual)
-let isDragging = false, prevMouse = { x: 0, y: 0 };
-let spherical = { theta: Math.PI / 4, phi: Math.PI / 4, radius: 10 };
-
-function updateCamera() {
-  camera.position.x = spherical.radius * Math.sin(spherical.phi) * Math.cos(spherical.theta);
-  camera.position.y = spherical.radius * Math.cos(spherical.phi);
-  camera.position.z = spherical.radius * Math.sin(spherical.phi) * Math.sin(spherical.theta);
-  camera.lookAt(0, 0, 0);
-}
-updateCamera();
-
-renderer.domElement.addEventListener('mousedown', e => { isDragging = true; prevMouse = { x: e.clientX, y: e.clientY }; });
-renderer.domElement.addEventListener('mousemove', e => {
-  if (!isDragging) return;
-  const dx = e.clientX - prevMouse.x, dy = e.clientY - prevMouse.y;
-  spherical.theta -= dx * 0.005;
-  spherical.phi = Math.max(0.1, Math.min(Math.PI - 0.1, spherical.phi + dy * 0.005));
-  prevMouse = { x: e.clientX, y: e.clientY };
-  updateCamera();
-});
-renderer.domElement.addEventListener('mouseup', () => isDragging = false);
-renderer.domElement.addEventListener('mouseleave', () => isDragging = false);
-renderer.domElement.addEventListener('wheel', e => {
-  spherical.radius = Math.max(3, Math.min(25, spherical.radius + e.deltaY * 0.01));
-  updateCamera();
-}, { passive: true });
-
-// Touch support
-renderer.domElement.addEventListener('touchstart', e => {
-  if (e.touches.length === 1) { isDragging = true; prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }
-}, { passive: true });
-renderer.domElement.addEventListener('touchmove', e => {
-  if (!isDragging || e.touches.length !== 1) return;
-  const dx = e.touches[0].clientX - prevMouse.x, dy = e.touches[0].clientY - prevMouse.y;
-  spherical.theta -= dx * 0.005;
-  spherical.phi = Math.max(0.1, Math.min(Math.PI - 0.1, spherical.phi + dy * 0.005));
-  prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-  updateCamera();
-}, { passive: true });
-renderer.domElement.addEventListener('touchend', () => isDragging = false);
-
-// ─── Axes helper ───
-function createAxes() {
-  const axisLen = 5;
-  const mat = (c) => new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: 0.4 });
-  const g = new THREE.Group();
-
-  // X axis (red-ish)
-  const gx = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(axisLen,0,0)]);
-  g.add(new THREE.Line(gx, mat(0xff6666)));
-
-  // Y axis (green-ish) - we'll use Y for 'y' in the PDE
-  const gy = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,0,axisLen)]);
-  g.add(new THREE.Line(gy, mat(0x66ff66)));
-
-  // Z axis (blue-ish) - this is 'u' (vertical)
-  const gz = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,axisLen,0)]);
-  g.add(new THREE.Line(gz, mat(0x6688ff)));
-
-  // Negative half (dimmer)
-  const matDim = (c) => new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: 0.15 });
-  const gnx = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(-axisLen,0,0)]);
-  g.add(new THREE.Line(gnx, matDim(0xff6666)));
-  const gny = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,0,-axisLen)]);
-  g.add(new THREE.Line(gny, matDim(0x66ff66)));
-  const gnz = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,0,0), new THREE.Vector3(0,-axisLen,0)]);
-  g.add(new THREE.Line(gnz, matDim(0x6688ff)));
-
-  // Grid on y=0 (xz plane in Three.js = xy plane in PDE)
-  const gridMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.04 });
-  for (let i = -5; i <= 5; i++) {
-    const g1 = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(i, 0, -5), new THREE.Vector3(i, 0, 5)]);
-    g.add(new THREE.Line(g1, gridMat));
-    const g2 = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-5, 0, i), new THREE.Vector3(5, 0, i)]);
-    g.add(new THREE.Line(g2, gridMat));
-  }
-
-  return g;
-}
-scene.add(createAxes());
-
-// Axis labels using sprites
-function makeTextSprite(text, color) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 64; canvas.height = 32;
-  const ctx = canvas.getContext('2d');
-  ctx.font = 'bold 22px JetBrains Mono, monospace';
-  ctx.fillStyle = color;
-  ctx.textAlign = 'center';
-  ctx.fillText(text, 32, 24);
-  const tex = new THREE.CanvasTexture(canvas);
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
-  const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(0.8, 0.4, 1);
-  return sprite;
-}
-
-const labelX = makeTextSprite('x', '#ff8888');
-labelX.position.set(5.4, 0, 0);
-scene.add(labelX);
-
-const labelY = makeTextSprite('y', '#88ff88');
-labelY.position.set(0, 0, 5.4);
-scene.add(labelY);
-
-const labelU = makeTextSprite('u', '#8899ff');
-labelU.position.set(0, 5.4, 0);
-scene.add(labelU);
-
-// ─── Visualization Groups ───
-let charGroup = new THREE.Group();
-let surfaceGroup = new THREE.Group();
-let vectorGroup = new THREE.Group();
-let initialGroup = new THREE.Group();
-let projGroup = new THREE.Group();
-
-scene.add(charGroup);
-scene.add(surfaceGroup);
-scene.add(vectorGroup);
-scene.add(initialGroup);
-scene.add(projGroup);
-
-// ─── RK4 integration for characteristic lines ───
-function integrateCharacteristic(aFn, bFn, cFn, x0, y0, u0, tMin, tMax, dt) {
-  // Integrate forward from t=0 to tMax, and backward from t=0 to tMin
-  // Then stitch: backward (reversed) + origin + forward
-  function rk4Step(x, y, u, h) {
-    const k1a = aFn(x, y, u), k1b = bFn(x, y, u), k1c = cFn(x, y, u);
-    const x2 = x + 0.5*h*k1a, y2 = y + 0.5*h*k1b, u2 = u + 0.5*h*k1c;
-    const k2a = aFn(x2, y2, u2), k2b = bFn(x2, y2, u2), k2c = cFn(x2, y2, u2);
-    const x3 = x + 0.5*h*k2a, y3 = y + 0.5*h*k2b, u3 = u + 0.5*h*k2c;
-    const k3a = aFn(x3, y3, u3), k3b = bFn(x3, y3, u3), k3c = cFn(x3, y3, u3);
-    const x4 = x + h*k3a, y4 = y + h*k3b, u4 = u + h*k3c;
-    const k4a = aFn(x4, y4, u4), k4b = bFn(x4, y4, u4), k4c = cFn(x4, y4, u4);
-    return {
-      x: x + h * (k1a + 2*k2a + 2*k3a + k4a) / 6,
-      y: y + h * (k1b + 2*k2b + 2*k3b + k4b) / 6,
-      u: u + h * (k1c + 2*k2c + 2*k3c + k4c) / 6
-    };
-  }
-
-  function bail(p) {
-    return Math.abs(p.x) > 20 || Math.abs(p.y) > 20 || Math.abs(p.u) > 20 ||
-           isNaN(p.x) || isNaN(p.y) || isNaN(p.u);
-  }
-
-  // Forward integration (t: 0 → tMax)
-  const forward = [];
-  if (tMax > 0) {
-    let x = x0, y = y0, u = u0;
-    const steps = Math.floor(tMax / dt);
-    for (let i = 0; i < steps; i++) {
-      const next = rk4Step(x, y, u, dt);
-      if (bail(next)) break;
-      x = next.x; y = next.y; u = next.u;
-      forward.push({ x, y, u });
+  let i = 0;
+  const is = (...ops) => tokens[i] && ops.includes(tokens[i].o), take = op => { if (!is(op)) throw new Error(op === ')' ? 'a bracket is not closed' : `“${op}” is missing`); i++; };
+  const choice = () => { const q = compare(); if (!is('?')) return q; i++; const yes = choice(); take(':'); return `(${q}?${yes}:${choice()})`; };
+  const compare = () => { let l = sum(); while (is('<', '>', '<=', '>=', '==')) { const o = tokens[i++].o; l = `(+(${l}${o}${sum()}))`; } return l; };
+  const sum = () => { let l = product(); while (is('+', '-')) { const o = tokens[i++].o; l = `(${l}${o}${product()})`; } return l; };
+  const product = () => {
+    let l = signed();
+    for (;;) {
+      if (is('*', '/')) { const o = tokens[i++].o; l = `(${l}${o}${signed()})`; }
+      else if (tokens[i] && (tokens[i].w || is('('))) l = `(${l}*${power()})`;   // 2x, 3sin(s)
+      else return l;
     }
-  }
-
-  // Backward integration (t: 0 → tMin, stepping with -dt)
-  const backward = [];
-  if (tMin < 0) {
-    let x = x0, y = y0, u = u0;
-    const steps = Math.floor(Math.abs(tMin) / dt);
-    for (let i = 0; i < steps; i++) {
-      const next = rk4Step(x, y, u, -dt);
-      if (bail(next)) break;
-      x = next.x; y = next.y; u = next.u;
-      backward.push({ x, y, u });
+  };
+  const signed = () => is('-') ? (i++, `(-${signed()})`) : is('+') ? (i++, signed()) : power();
+  const power = () => { const l = atom(); if (!is('^')) return l; i++; return `Math.pow(${l},${signed()})`; };
+  const atom = () => {
+    const k = tokens[i++];
+    if (!k) throw new Error('it is not finished');
+    if (k.n) return `(${+k.n})`;
+    if (k.w) {
+      if (vars.includes(k.w)) return k.w;
+      if (k.w === 'pi') return 'Math.PI';
+      if (k.w === 'e') return 'Math.E';
+      if (!Object.hasOwn(FUNCS, k.w)) throw new Error(`“${k.w}” is not known; use ${vars.join(', ')}`);
+      take('('); const args = [choice()]; while (is(',')) { i++; args.push(choice()); } take(')');
+      return `Math.${FUNCS[k.w]}(${args})`;
     }
-  }
-
-  // Stitch: backward reversed + origin + forward
-  backward.reverse();
-  return [...backward, { x: x0, y: y0, u: u0 }, ...forward];
+    if (k.o === '(') { const l = choice(); take(')'); return l; }
+    throw new Error(`“${k.o}” is in the wrong place`);
+  };
+  if (!tokens.length) throw new Error('it is empty');
+  const js = choice();
+  if (i < tokens.length) throw new Error(`“${tokens[i].o ?? tokens[i].n ?? tokens[i].w}” is in the wrong place`);
+  return new Function(...vars, `return ${js}`);
 }
 
-// ─── Build the visualization ───
-function buildVisualization() {
-  // Clear old
-  while (charGroup.children.length) charGroup.remove(charGroup.children[0]);
-  while (surfaceGroup.children.length) surfaceGroup.remove(surfaceGroup.children[0]);
-  while (vectorGroup.children.length) vectorGroup.remove(vectorGroup.children[0]);
-  while (initialGroup.children.length) initialGroup.remove(initialGroup.children[0]);
-  while (projGroup.children.length) projGroup.remove(projGroup.children[0]);
-
-  const aFn = buildEvaluator(config.aExpr);
-  const bFn = buildEvaluator(config.bExpr);
-  const cFn = buildEvaluator(config.cExpr);
-  const icXFn = buildEvaluator(config.icX);
-  const icYFn = buildEvaluator(config.icY);
-  const icUFn = buildEvaluator(config.icU);
-
-  const { sMin, sMax, numLines, tMin, tMax } = config;
-  const dt = 0.02;
-
-  // In Three.js coordinates: x->x, z->y (PDE), y->u (vertical)
-  const toThree = (px, py, pu) => new THREE.Vector3(px, pu, py);
-
-  // Collect all characteristic curves
-  const allCurves = [];
-
-  for (let i = 0; i < numLines; i++) {
-    const s = numLines === 1 ? (sMin + sMax) / 2 : sMin + (sMax - sMin) * i / (numLines - 1);
-    const x0 = icXFn(0, 0, 0, s, 0);
-    const y0 = icYFn(0, 0, 0, s, 0);
-    const u0 = icUFn(0, 0, 0, s, 0);
-
-    if (isNaN(x0) || isNaN(y0) || isNaN(u0)) continue;
-
-    const pts = integrateCharacteristic(
-      (x,y,u) => aFn(x,y,u,0,0),
-      (x,y,u) => bFn(x,y,u,0,0),
-      (x,y,u) => cFn(x,y,u,0,0),
-      x0, y0, u0, tMin, tMax, dt
-    );
-
-    allCurves.push(pts);
-
-    // Characteristic line
-    if (pts.length > 1) {
-      const linePoints = pts.map(p => toThree(p.x, p.y, p.u));
-      const geo = new THREE.BufferGeometry().setFromPoints(linePoints);
-      const mat = new THREE.LineBasicMaterial({
-        color: 0xff6b8a,
-        transparent: true,
-        opacity: 0.8,
-        linewidth: 1
-      });
-      charGroup.add(new THREE.Line(geo, mat));
-
-      // Projected characteristic on u=0 plane
-      const projPoints = pts.map(p => toThree(p.x, p.y, 0));
-      const projGeo = new THREE.BufferGeometry().setFromPoints(projPoints);
-      const projMat = new THREE.LineBasicMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: 0.15,
-        linewidth: 1
-      });
-      projGroup.add(new THREE.Line(projGeo, projMat));
-    }
-  }
-
-  // Initial curve
-  const icSegments = 100;
-  const icPoints = [];
-  for (let i = 0; i <= icSegments; i++) {
-    const s = sMin + (sMax - sMin) * i / icSegments;
-    const x0 = icXFn(0, 0, 0, s, 0);
-    const y0 = icYFn(0, 0, 0, s, 0);
-    const u0 = icUFn(0, 0, 0, s, 0);
-    if (!isNaN(x0) && !isNaN(y0) && !isNaN(u0)) {
-      icPoints.push(toThree(x0, y0, u0));
-    }
-  }
-  if (icPoints.length > 1) {
-    const geo = new THREE.BufferGeometry().setFromPoints(icPoints);
-    const mat = new THREE.LineBasicMaterial({ color: 0xffb864, linewidth: 2, transparent: true, opacity: 0.9 });
-    initialGroup.add(new THREE.Line(geo, mat));
-  }
-
-  // Solution surface (triangulated from characteristic curves)
-  if (allCurves.length >= 2) {
-    // Find min length
-    const minLen = Math.min(...allCurves.map(c => c.length));
-    if (minLen >= 2) {
-      const positions = [];
-      const colors = [];
-      const indices = [];
-
-      // Build vertex grid
-      for (let i = 0; i < allCurves.length; i++) {
-        for (let j = 0; j < minLen; j++) {
-          const p = allCurves[i][j];
-          positions.push(p.x, p.u, p.y); // Three.js: x, y(=u), z(=y)
-
-          // Color based on u value for nice gradient
-          const uNorm = (p.u + 3) / 6; // rough normalization
-          colors.push(
-            0.42 + 0.3 * uNorm,
-            0.91 - 0.2 * uNorm,
-            0.56 + 0.2 * uNorm
-          );
-        }
-      }
-
-      // Build triangles
-      for (let i = 0; i < allCurves.length - 1; i++) {
-        for (let j = 0; j < minLen - 1; j++) {
-          const a = i * minLen + j;
-          const b = a + 1;
-          const c = (i + 1) * minLen + j;
-          const d = c + 1;
-          indices.push(a, b, c);
-          indices.push(b, d, c);
-        }
-      }
-
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-      geo.setIndex(indices);
-      geo.computeVertexNormals();
-
-      const mat = new THREE.MeshBasicMaterial({
-        vertexColors: true,
-        transparent: true,
-        opacity: config.surfaceOpacity,
-        side: THREE.DoubleSide,
-        depthWrite: false
-      });
-      surfaceGroup.add(new THREE.Mesh(geo, mat));
-
-      // Wireframe overlay
-      const wireMat = new THREE.MeshBasicMaterial({
-        vertexColors: true,
-        transparent: true,
-        opacity: config.surfaceOpacity * 0.3,
-        wireframe: true,
-        side: THREE.DoubleSide,
-        depthWrite: false
-      });
-      surfaceGroup.add(new THREE.Mesh(geo.clone(), wireMat));
-    }
-  }
-
-  // Vector field arrows
-  const arrowSpacing = 1.0;
-  const arrowScale = 0.4;
-  const range = 4;
-
-  for (let px = -range; px <= range; px += arrowSpacing) {
-    for (let py = -range; py <= range; py += arrowSpacing) {
-      // Sample u from the surface if possible, otherwise use 0
-      let pu = 0;
-
-      // Find nearest characteristic point
-      let bestDist = Infinity;
-      for (const curve of allCurves) {
-        for (const pt of curve) {
-          const d = (pt.x - px) ** 2 + (pt.y - py) ** 2;
-          if (d < bestDist) {
-            bestDist = d;
-            pu = pt.u;
-          }
-        }
-      }
-      // Only show arrows near the solution surface
-      if (bestDist > 2) continue;
-
-      const va = aFn(px, py, pu, 0, 0);
-      const vb = bFn(px, py, pu, 0, 0);
-      const vc = cFn(px, py, pu, 0, 0);
-
-      if (isNaN(va) || isNaN(vb) || isNaN(vc)) continue;
-
-      const len = Math.sqrt(va*va + vb*vb + vc*vc);
-      if (len < 0.001) continue;
-
-      const dir = new THREE.Vector3(va, vc, vb).normalize(); // Three.js coords
-      const origin = toThree(px, py, pu);
-      const arrowLen = Math.min(arrowScale * len, 0.8);
-
-      const arrow = new THREE.ArrowHelper(
-        dir, origin, arrowLen,
-        0x64a0ff, arrowLen * 0.7, arrowLen * 0.25
-      );
-      arrow.line.material.transparent = true;
-      arrow.line.material.opacity = 0.6;
-      arrow.cone.material.transparent = true;
-      arrow.cone.material.opacity = 0.6;
-      vectorGroup.add(arrow);
-    }
-  }
-
-  // Update equation display
-  const eqEl = document.getElementById('equation-display');
-  eqEl.innerHTML = `${config.aExpr}·u<sub>x</sub> + ${config.bExpr}·u<sub>y</sub> = ${config.cExpr}`;
+/* ──── The method: walk each line with dx/dt = a, dy/dt = b, du/dt = c (Runge–Kutta, 4th order) ──── */
+const K = 120, M = 96, LIMIT = 1e4;                 // samples along a line, strips across the surface
+function step(f, p, h) {
+  const [x, y, u] = p, a1 = f.a(x, y, u), b1 = f.b(x, y, u), c1 = f.c(x, y, u);
+  const x2 = x + h / 2 * a1, y2 = y + h / 2 * b1, u2 = u + h / 2 * c1, a2 = f.a(x2, y2, u2), b2 = f.b(x2, y2, u2), c2 = f.c(x2, y2, u2);
+  const x3 = x + h / 2 * a2, y3 = y + h / 2 * b2, u3 = u + h / 2 * c2, a3 = f.a(x3, y3, u3), b3 = f.b(x3, y3, u3), c3 = f.c(x3, y3, u3);
+  const x4 = x + h * a3, y4 = y + h * b3, u4 = u + h * c3, a4 = f.a(x4, y4, u4), b4 = f.b(x4, y4, u4), c4 = f.c(x4, y4, u4);
+  return [x + h / 6 * (a1 + 2 * a2 + 2 * a3 + a4), y + h / 6 * (b1 + 2 * b2 + 2 * b3 + b4), u + h / 6 * (c1 + 2 * c2 + 2 * c3 + c4)];
 }
+const fine = p => p.every(Number.isFinite), small = p => p.every(v => Math.abs(v) < LIMIT);
+function walk(f, p, h) { const n = Math.max(1, Math.ceil(Math.abs(h) / 0.01)); for (let i = 0; i < n && fine(p); i++) p = step(f, p, h / n); return p; }
 
-// ─── Read UI ───
-function readConfig() {
-  config.aExpr = document.getElementById('input-a').value;
-  config.bExpr = document.getElementById('input-b').value;
-  config.cExpr = document.getElementById('input-c').value;
-
-  const curveType = document.getElementById('initial-curve-select').value;
-  if (curveType === 'custom-curve') {
-    config.icX = document.getElementById('ic-x').value;
-    config.icY = document.getElementById('ic-y').value;
-  } else {
-    const ic = initialCurves[curveType];
-    config.icX = ic.x;
-    config.icY = ic.y;
-    document.getElementById('ic-x').value = ic.x;
-    document.getElementById('ic-y').value = ic.y;
-  }
-  config.icU = document.getElementById('ic-u').value;
-
-  config.sMin = parseFloat(document.getElementById('s-min').value);
-  config.sMax = parseFloat(document.getElementById('s-max').value);
-  config.numLines = parseInt(document.getElementById('num-lines').value);
-  config.tMin = parseFloat(document.getElementById('t-min').value);
-  config.tMax = parseFloat(document.getElementById('t-max').value);
-  config.surfaceOpacity = parseFloat(document.getElementById('surface-opacity').value);
-}
-
-function applyVisibility() {
-  config.showChars = document.getElementById('show-chars').checked;
-  config.showSurface = document.getElementById('show-surface').checked;
-  config.showVectors = document.getElementById('show-vectors').checked;
-  config.showInitial = document.getElementById('show-initial').checked;
-  config.showProj = document.getElementById('show-proj').checked;
-
-  charGroup.visible = config.showChars;
-  surfaceGroup.visible = config.showSurface;
-  vectorGroup.visible = config.showVectors;
-  initialGroup.visible = config.showInitial;
-  projGroup.visible = config.showProj;
-}
-
-// ─── Event Listeners ───
-document.getElementById('btn-update').addEventListener('click', () => {
-  readConfig();
-  buildVisualization();
-  applyVisibility();
-});
-
-document.getElementById('preset-select').addEventListener('change', (e) => {
-  const v = e.target.value;
-  if (presets[v]) {
-    document.getElementById('input-a').value = presets[v].a;
-    document.getElementById('input-b').value = presets[v].b;
-    document.getElementById('input-c').value = presets[v].c;
-  }
-});
-
-document.getElementById('initial-curve-select').addEventListener('change', (e) => {
-  document.getElementById('custom-curve-fields').style.display =
-    e.target.value === 'custom-curve' ? 'flex' : 'none';
-});
-
-// Toggle listeners (instant, no rebuild needed)
-['show-chars', 'show-surface', 'show-vectors', 'show-initial', 'show-proj'].forEach(id => {
-  document.getElementById(id).addEventListener('change', applyVisibility);
-});
-
-document.getElementById('surface-opacity').addEventListener('input', (e) => {
-  config.surfaceOpacity = parseFloat(e.target.value);
-  surfaceGroup.children.forEach((child, i) => {
-    if (child.material) {
-      child.material.opacity = i === 0 ? config.surfaceOpacity : config.surfaceOpacity * 0.3;
+/* One line: K + 1 points, at the times in m.ts. Points past a stop stay NaN. */
+function trace(m, s) {
+  const row = { s, x: new Float64Array(K + 1).fill(NaN), y: new Float64Array(K + 1).fill(NaN), u: new Float64Array(K + 1).fill(NaN), stop: [null, null] };
+  const x = m.x0(s), y = m.y0(s), first = [x, y, m.u0(s, x, y)], put = (i, p) => { [row.x[i], row.y[i], row.u[i]] = p; };
+  if (!fine(first)) return row;
+  put(m.i0, first);
+  [1, -1].forEach((dir, side) => {
+    let p = first;
+    for (let i = m.i0 + dir; i >= 0 && i <= K; i += dir) {
+      p = walk(m, p, m.ts[i] - m.ts[i - dir]);
+      if (!fine(p) || !small(p)) { row.stop[side] = { t: m.ts[i - dir], big: !fine(p) ? Math.max(Math.abs(row.x[i - dir]), Math.abs(row.y[i - dir]), Math.abs(row.u[i - dir])) > 50 : true }; break; }
+      put(i, p);
     }
   });
-});
-
-// ─── Animation Loop ───
-function animate() {
-  requestAnimationFrame(animate);
-  renderer.render(scene, camera);
+  return row;
 }
 
-// ─── Resize ───
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+const CURVES = { 'x-axis': ['s', '0'], 'y-axis': ['0', 's'], diagonal: ['s', 's'] };
+class Bad extends Error { constructor(id, why) { super(why); this.id = id; } }
+
+function build(cfg) {
+  const m = { cfg: { ...cfg } }, read = (id, vars) => { try { return compile(cfg[id], vars); } catch (e) { throw new Bad(id, `Cannot read “${cfg[id]}”: ${e.message}.`); } };
+  for (const id of ['a', 'b', 'c']) m[id] = read(id, ['x', 'y', 'u']);
+  m.x0 = read('x0', ['s']); m.y0 = read('y0', ['s']); m.u0 = read('u0', ['s', 'x', 'y']);
+  for (const id of ['s0', 's1', 't0', 't1', 'n']) if (!Number.isFinite(cfg[id])) throw new Bad(id, 'A number is missing.');
+  if (cfg.s1 <= cfg.s0) throw new Bad('s1', '“s to” must be bigger than “s from”.');
+  m.lo = Math.max(-10, Math.min(0, cfg.t0)); m.hi = Math.min(10, Math.max(0, cfg.t1));
+  if (m.hi - m.lo < 0.01) throw new Bad('t1', 'The lines need some length: make “t to” bigger than 0.');
+  m.i0 = m.lo === 0 ? 0 : m.hi === 0 ? K : Math.min(K - 1, Math.max(1, Math.round(K * -m.lo / (m.hi - m.lo))));
+  m.ts = Float64Array.from({ length: K + 1 }, (_, i) => i < m.i0 ? m.lo * (m.i0 - i) / m.i0 : i > m.i0 ? m.hi * (i - m.i0) / (K - m.i0) : 0);
+  m.index = t => t >= 0 ? m.i0 + (m.hi ? t / m.hi * (K - m.i0) : 0) : m.i0 - t / m.lo * m.i0;
+  const n = Math.min(80, Math.max(2, Math.round(cfg.n)));
+  m.rows = Array.from({ length: M + 1 }, (_, i) => trace(m, cfg.s0 + (cfg.s1 - cfg.s0) * i / M));
+  m.rails = Array.from({ length: n }, (_, i) => trace(m, cfg.s0 + (cfg.s1 - cfg.s0) * i / (n - 1)));
+  m.facts = study(m);
+  m.box = frame(m);
+  return m;
+}
+
+/* What is true of this picture. Measured on the lines, not guessed from the text of the formulas. */
+function study(m) {
+  const { rows, i0 } = m, f = { empty: rows.every(r => !Number.isFinite(r.u[i0])) };
+  const each = 6, spread = { a: [Infinity, -Infinity], b: [Infinity, -Infinity] };
+  let cMax = 0, uTurns = false, still = true;
+  for (const r of rows) for (let k = 0; k <= K; k += each) {
+    const x = r.x[k], y = r.y[k], u = r.u[k];
+    if (!Number.isFinite(u)) continue;
+    const a = m.a(x, y, u), b = m.b(x, y, u), a2 = m.a(x, y, u + 0.37), b2 = m.b(x, y, u + 0.37);
+    cMax = Math.max(cMax, Math.abs(m.c(x, y, u)));
+    if (Math.abs(a) + Math.abs(b) > 1e-9) still = false;
+    if (Math.abs(a * b2 - b * a2) > 1e-9) uTurns = true;
+    for (const [q, v] of [['a', a], ['b', b]]) { spread[q][0] = Math.min(spread[q][0], v); spread[q][1] = Math.max(spread[q][1], v); }
+  }
+  f.source = cMax > 1e-9; f.uTurns = uTurns; f.still = still;
+  f.steady = Object.values(spread).every(([l, h]) => h - l < 1e-9); f.av = spread.a[0]; f.bv = spread.b[0];
+
+  // does the moving curve keep its shape? compare distances between its points with those at the start
+  f.rigid = true;
+  const size = Math.hypot(rows[M].x[i0] - rows[0].x[i0], rows[M].y[i0] - rows[0].y[i0]) || 1;
+  for (let k = 0; k <= K; k += each) for (const j of [0, M / 2, M]) for (const r of rows) {
+    const q = rows[j], d = Math.hypot(r.x[k] - q.x[k], r.y[k] - q.y[k]) - Math.hypot(r.x[i0] - q.x[i0], r.y[i0] - q.y[i0]);
+    if (Math.abs(d) > 1e-6 * size) f.rigid = false;
+  }
+
+  // the area the lines sweep out on the x–y plane, with its sign: 0 everywhere means no surface, a change of sign means a fold
+  const turn = (i, k) => {
+    const g = (q, j) => rows[Math.min(M, Math.max(0, j))][q][k];
+    const d = q => i === 0 ? -3 * g(q, 0) + 4 * g(q, 1) - g(q, 2) : i === M ? 3 * g(q, M) - 4 * g(q, M - 1) + g(q, M - 2) : g(q, i + 1) - g(q, i - 1);
+    const x = rows[i].x[k], y = rows[i].y[k], u = rows[i].u[k], a = m.a(x, y, u), b = m.b(x, y, u), xs = d('x'), ys = d('y');
+    return [xs * b - ys * a, Math.hypot(xs, ys) * Math.hypot(a, b)];
+  };
+  f.flat = true;
+  for (let i = 0; i <= M && f.flat; i++) for (let k = 0; k <= K; k += each) { const [j, scale] = turn(i, k); if (Number.isFinite(j) && Math.abs(j) > 2e-3 * scale && scale > 1e-12) { f.flat = false; break; } }
+  if (f.flat || f.empty) return f;
+  const signs = rows.map((_, i) => Math.sign(turn(i, i0)[0])).filter(Boolean), sign = signs.every(s => s === signs[0]) ? signs[0] : 0;
+  if (sign) for (let i = 0; i <= M; i++) for (const dir of [1, -1]) for (let k = i0 + dir, before = turn(i, i0)[0] * sign; k >= 0 && k <= K; k += dir) {
+    const now = turn(i, k)[0] * sign;
+    if (!Number.isFinite(now)) break;
+    if (now < 0) { const t = m.ts[k - dir] + (m.ts[k] - m.ts[k - dir]) * before / (before - now); if (f.meet == null || Math.abs(t) < Math.abs(f.meet.t)) f.meet = { t, i, k }; break; }
+    before = now;
+  }
+
+  // does any point (x, y) get two different values of u?
+  const all = q => rows.flatMap(r => Array.from(r[q]).filter(Number.isFinite)), ends = v => v.reduce(([l, h], w) => [Math.min(l, w), Math.max(h, w)], [Infinity, -Infinity]);
+  const [xl, xh] = ends(all('x')), [yl, yh] = ends(all('y')), [ul, uh] = ends(all('u')), G = 90, seen = new Float64Array(G * G).fill(NaN);
+  const gx = (xh - xl) / G, gy = (yh - yl) / G, tol = 0.03 * (uh - ul) + 1e-9;
+  const cover = (p, q, r) => {
+    const det = (q[0] - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (q[1] - p[1]);
+    if (!det || !Number.isFinite(det + p[2] + q[2] + r[2])) return;
+    const from = (v, l, g) => Math.max(0, Math.ceil((v - l) / g - 0.4371)), to = (v, l, g) => Math.min(G - 1, Math.floor((v - l) / g - 0.4371));
+    for (let i = from(Math.min(p[0], q[0], r[0]), xl, gx); i <= to(Math.max(p[0], q[0], r[0]), xl, gx); i++) for (let j = from(Math.min(p[1], q[1], r[1]), yl, gy); j <= to(Math.max(p[1], q[1], r[1]), yl, gy); j++) {
+      const x = xl + (i + 0.4371) * gx - p[0], y = yl + (j + 0.4371) * gy - p[1];
+      const v = (x * (r[1] - p[1]) - (r[0] - p[0]) * y) / det, w = ((q[0] - p[0]) * y - x * (q[1] - p[1])) / det;
+      if (v < 0 || w < 0 || v + w > 1) continue;
+      const u = p[2] + v * (q[2] - p[2]) + w * (r[2] - p[2]), old = seen[i * G + j];
+      if (Number.isNaN(old)) seen[i * G + j] = u; else if (Math.abs(old - u) > tol) f.clash = true;
+    }
+  };
+  if (gx > 0 && gy > 0) for (let i = 0; i < M && !f.clash; i++) for (let k = 0; k < K; k += 3) {
+    const P = (r, j) => [r.x[j], r.y[j], r.u[j]], [A, B, C, D] = [P(rows[i], k), P(rows[i + 1], k), P(rows[i + 1], k + 3), P(rows[i], k + 3)];
+    cover(A, B, C); cover(A, C, D);
+  }
+  return f;
+}
+
+/* The box that is drawn. It fits the lines, but a line that runs away is cut off instead of shrinking everything else. */
+function frame(m) {
+  const { rows, i0, cfg } = m, box = {};
+  for (const [q, grow, half] of [['x', 4, 0.5], ['y', 4, 0.5], ['u', 8, 0.25]]) {
+    const v = rows.flatMap(r => Array.from(r[q])).filter(Number.isFinite), s = rows.map(r => r[q][i0]).filter(Number.isFinite);
+    if (!s.length) { box[q] = [-1, 1]; continue; }
+    const least = a => a.reduce((p, w) => Math.min(p, w)), most = a => a.reduce((p, w) => Math.max(p, w));
+    const mid = (least(s) + most(s)) / 2, speed = most(rows.map(r => Math.abs(m[{ x: 'a', y: 'b', u: 'c' }[q]](r.x[i0], r.y[i0], r.u[i0]) || 0)));
+    const reach = Math.max(grow * Math.max(half, (most(s) - least(s)) / 2), 1.2 * Math.max(m.hi, -m.lo) * speed + (most(s) - least(s)) / 2);
+    let lo = Math.max(least(v), mid - reach), hi = Math.min(most(v), mid + reach);
+    if (q === 'x' && cfg.frame) { lo = Math.min(lo, cfg.frame[0]); hi = Math.max(hi, cfg.frame[1]); }
+    if (hi - lo < 1e-6) { lo -= 1; hi += 1; }
+    if (q === 'u') { const d = hi - lo; lo -= 0.3 * d; hi += 0.04 * d; }
+    box[q] = [lo, hi];
+  }
+  return box;
+}
+
+/* ──── State ──── */
+const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)');
+const BASE = { curve: 'x-axis', x0: 's', y0: '0', u0: 'sin(s)', s0: -3, s1: 3, t0: 0, n: 20, frame: [-3, 7] };
+const PRESETS = {
+  transport: { a: '1', b: '1', c: '0', t1: 2, exact: 'u = g(x − y)' },
+  fast: { a: '2', b: '1', c: '0', t1: 2, exact: 'u = g(x − 2y)' },
+  variable: { a: 'x', b: '1', c: '0', t1: 1, exact: 'u = g(x·e^(−y))' },
+  burgers: { a: 'u', b: '1', c: '0', t1: 2, exact: 'u = g(x − u·y), until the lines meet' },
+  growth: { a: '1', b: '1', c: 'u', t1: 1.5, exact: 'u = g(x − y)·e^y' },
+  decay: { a: '1', b: '1', c: '-u', t1: 2, exact: 'u = g(x − y)·e^(−y)' },
+};
+const STEPS = { one: ['transport', 'one'], all: ['transport', 'all'], fast: ['fast', 'one'], fade: ['decay', 'one'] }, SOFT = 0.25, FULL = 0.6;   // how strong the surface is when one line, or all of them, matter
+const VIEWS = { '3d': [-0.32, 0.34], above: [0, Math.PI / 2], front: [0, 0] };
+const SHOW = { lines: true, surface: true, start: true, floor: true, arrows: false };
+const S = { cfg: { ...BASE, a: '1', b: '1', c: '0', t1: 2 }, s: Math.PI / 2, t: 2, focus: 'one', show: { ...SHOW }, opacity: SOFT, turn: VIEWS['3d'][0], tilt: VIEWS['3d'][1], zoom: 1 };
+const typed = new Set();                            // ranges the visitor set by hand
+let model = build(S.cfg), chosen = trace(model, S.s), morph = null;
+
+/* Changes over time: at most one of each kind. */
+const moves = new Map();
+function animate(kind, ms, tick, done) { moves.set(kind, { from: performance.now(), ms, tick, done }); wake(); }
+let awake = false;
+function wake() { if (!awake) { awake = true; requestAnimationFrame(pulse); } }
+function pulse(now) {
+  awake = false;
+  for (const [kind, q] of [...moves]) { const p = Math.min(1, Math.max(0, (now - q.from) / q.ms)); q.tick(p); if (p === 1) { if (moves.get(kind) === q) moves.delete(kind); q.done?.(); } }
+  if (moves.size) wake();
+  refresh();
+}
+const ease = p => p * p * (3 - 2 * p);
+
+/* ──── Changing things ──── */
+function setConfig(change, { glide = false } = {}) {
+  const before = { model, chosen };
+  S.cfg = { ...S.cfg, ...change };
+  if (S.cfg.curve !== 'custom') [S.cfg.x0, S.cfg.y0] = CURVES[S.cfg.curve];
+  const boxes = ['a', 'b', 'c', 'x0', 'y0', 'u0', 's0', 's1', 't0', 't1', 'n'];
+  try { model = build(S.cfg); $('error').textContent = ''; boxes.forEach(id => $(id).removeAttribute('aria-invalid')); }
+  catch (e) { if (!(e instanceof Bad)) throw e; boxes.forEach(id => $(id).toggleAttribute('aria-invalid', false)); $(e.id).setAttribute('aria-invalid', 'true'); $('error').textContent = e.message + ' The picture has not changed.'; if ($(e.id).closest('details')) $(e.id).closest('details').open = true; return false; }
+  const atEnd = Math.abs(S.t - before.model.hi) < 1e-9;
+  S.s = Math.min(model.cfg.s1, Math.max(model.cfg.s0, S.s));
+  S.t = atEnd ? model.hi : Math.min(model.hi, Math.max(model.lo, S.t));
+  chosen = trace(model, S.s);
+  moves.delete('morph'); morph = null;
+  if (glide && !calm.matches && before.model.rails.length === model.rails.length) { morph = { ...before, p: 0 }; animate('morph', 700, p => { morph && (morph.p = ease(p)); }, () => { morph = null; }); }
+  return true;
+}
+function stopPlaying() { moves.delete('time'); $('play').textContent = 'Play'; }
+function sweep(from, ms) {
+  S.t = from; const to = model.hi;
+  $('play').textContent = 'Pause';
+  animate('time', ms, p => { S.t = from + (to - from) * p; }, () => { S.t = to; stopPlaying(); });
+}
+function choose(s) { S.s = Math.min(model.cfg.s1, Math.max(model.cfg.s0, s)); chosen = trace(model, S.s); S.focus = 'one'; moves.delete('morph'); morph = null; wake(); }
+function moveTo(t) { stopPlaying(); S.t = Math.min(model.hi, Math.max(model.lo, t)); wake(); }
+function look(turn, tilt, zoom = 1) {
+  const from = [S.turn, S.tilt, S.zoom], to = [turn, tilt, zoom], set = p => { [S.turn, S.tilt, S.zoom] = from.map((v, i) => v + (to[i] - v) * p); };
+  if (calm.matches) { set(1); wake(); } else animate('look', 500, p => set(ease(p)));
+}
+function tell(id) {
+  const [preset, focus] = STEPS[id], { exact, ...eq } = PRESETS[preset];
+  stopPlaying(); typed.clear();
+  const fresh = JSON.stringify(model.cfg) !== JSON.stringify({ ...S.cfg, ...BASE, ...eq });
+  S.show = { ...SHOW }; S.focus = focus; S.opacity = focus === 'all' ? FULL : SOFT; S.s = Math.PI / 2;
+  setConfig({ ...BASE, ...eq }, { glide: true });
+  S.t = model.hi;
+  if (id === 'all') { moves.delete('morph'); morph = null; sweep(0, 3600); }          // watching it move is the lesson, so this always runs
+  else if (id === 'one' && !fresh && !calm.matches) sweep(0, 1400);
+  look(...VIEWS['3d']); fill(); wake();
+}
+function pick(id) {
+  if (id === 'custom') { $('a').focus(); return; }
+  const { exact, ...eq } = PRESETS[id], plain = S.cfg.curve === 'x-axis' && S.cfg.u0 === 'sin(s)';
+  stopPlaying(); S.focus = 'one';
+  // Burgers folds in the middle of the picture when the wave starts at 0
+  const wave = id === 'burgers' ? { s0: 0, s1: 6.3, frame: null } : { s0: -3, s1: 3, frame: BASE.frame };
+  if (id === 'variable') wave.frame = null;
+  const next = { ...eq, ...(plain ? wave : { frame: null }) };
+  for (const id of typed) { delete next[id]; if (id[0] === 's') next.frame = null; }
+  setConfig(next, { glide: true });
+  S.t = model.hi; fill(); wake();
+}
+
+/* ──── Words ──── */
+const digits = v => v.toFixed(2).replace(/\.?0+$/, '').replace(/^-0$/, '0');
+const num = v => (Math.abs(v) >= 1000 ? v.toPrecision(3) : digits(v)).replace('-', '−');
+const says = (name, v) => Math.abs(v) > 1e-9 && Math.abs(v) < 0.005 ? `${name} ≈ 0` : `${name} = ${num(v)}`;
+const nice = e => e.trim().replace(/\*\*/g, '^').replace(/\s*\*\s*/g, '·').replace(/-/g, '−');
+const safe = e => e.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+/* Where the chosen line is at time t, stepped exactly to t and not read off the drawing. */
+function place(row, t) {
+  const f = model.index(t), i = t >= 0 ? Math.floor(f + 1e-9) : Math.ceil(f - 1e-9), p = walk(model, [row.x[i], row.y[i], row.u[i]], t - model.ts[i]);
+  return fine(p) && small(p) ? { x: p[0], y: p[1], u: p[2] } : null;
+}
+
+function note() {
+  const f = model.facts, i0 = model.i0, u0 = chosen.u[i0], now = place(chosen, S.t), t = says('t', S.t), eqC = safe(nice(model.cfg.c));
+  if (f.empty || !Number.isFinite(u0)) return ['No line starts here.', `The starting curve has no value at s = ${num(S.s)}. ${f.empty ? 'Change its height u₀(s) or its range.' : 'Choose another line.'}`];
+  if (f.flat) return ['There is no surface.', f.still ? 'Here a and b are both 0, so the lines do not move across the x–y plane at all. To build a surface they have to leave the starting curve.' : 'On the x–y plane the starting curve runs along the lines, so the lines never leave it. To build a surface, the starting curve has to cross them.'];
+  if (!now) { const stop = chosen.stop[S.t >= 0 ? 0 : 1]; return ['This line stops.', `At t ≈ ${num(stop.t)} ${stop.big ? 'its numbers grow too large to follow' : 'the equation has no value any more'}. Until then, du/dt = c told us how u changes along it.`]; }
+  if ((f.clash || f.meet) && f.uTurns) return ['The lines meet.', `${f.source ? 'Here' : 'Each line still keeps its value, but here'} u sets the direction. ${f.meet ? `${f.meet.t < 0 ? `Going back past t ≈ ${num(f.meet.t)}` : `From t ≈ ${num(f.meet.t)} on`}, some` : 'Some'} lines meet with different values, so u(x, y) is no longer one number. This is called a shock: a real wave jumps there.`];
+  if (f.clash) return ['Two values in one place.', 'Some points (x, y) are reached twice, with two different values of u. The starting curve and the lines do not fit together there, so no single solution u(x, y) covers them all.'];
+  if (Math.abs(S.t) < 1e-3 && !moves.has('time')) return ['This is the starting curve.', `The line you chose starts here, at ${says('u', u0)}. Move along it. Does the value change?`];
+  if (f.source) {
+    let quiet = true; for (let k = 0; k <= K; k += 4) if (Math.abs(model.c(chosen.x[k], chosen.y[k], chosen.u[k])) > 1e-9) quiet = false;
+    if (quiet) return ['This line is an exception.', `The right side, c = ${eqC}, is 0 all along it, so it keeps ${says('u', u0)}. On other lines u does change. Choose one of them.`];
+    return ['Now the value changes.', `The right side, c = ${eqC}, is how fast u changes along a line. This one goes from ${says('u', u0)} to ${says('u', now.u)} at ${t}. Only where c = 0 does u stay the same.`];
+  }
+  const own = `This line starts at ${says('u', u0)}, and at ${t} it still has ${says('u', now.u)}.`;
+  if (!f.rigid) return ['Same values, new shape.', `${own} Every line keeps its value. But the lines do not stay the same distance apart, so the curve changes shape.`];
+  const even = f.steady && Math.abs(f.av - f.bv) < 1e-9;
+  if (S.focus === 'all') return ['The whole curve moves.', `Every line keeps its own value, so the curve slides along and keeps its shape. The surface it leaves behind is the solution u(x, y).${even ? ' What happens if a is bigger?' : ''}`];
+  if (f.steady && !even) return ['New direction, same values.', `${Math.abs(f.bv) < 1e-9 ? 'Here b = 0, so every line moves only in x.' : Math.abs(f.av) < 1e-9 ? 'Here a = 0, so every line moves only in y.' : `With a = ${num(f.av)} and b = ${num(f.bv)}, every line moves ${num(f.av / f.bv)} in x for each 1 in y.`} This one still keeps ${says('u', u0)}. Does u ever change along a line?`];
+  return ['The value does not change.', `${own} Do the other lines keep their values too?`];
+}
+
+function equation({ a, b, c }) {
+  const part = (e, v) => { const t = nice(e); if (t === '0') return ''; if (t === '1') return `u<sub>${v}</sub>`; if (t === '−1') return `−u<sub>${v}</sub>`; return (/^[\d.]+$/.test(t) ? t : /[+−?<>]/.test(t.slice(1)) ? `(${safe(t)})·` : safe(t) + '·') + `u<sub>${v}</sub>`; };
+  const [p, q] = [part(a, 'x'), part(b, 'y')];
+  return `${p && q ? p + (q[0] === '−' ? ' − ' + q.slice(1) : ' + ' + q) : p || q || '0'} = ${safe(nice(c))}`;
+}
+const matches = (cfg, want) => Object.entries(want).every(([k, v]) => k === 'exact' || (typeof v === 'string' && !(k in BASE) ? nice(cfg[k]).replace(/ /g, '') === nice(v) : JSON.stringify(cfg[k]) === JSON.stringify(v)));
+const presetOf = cfg => Object.keys(PRESETS).find(id => ['a', 'b', 'c'].every(k => nice(cfg[k]).replace(/ /g, '') === nice(PRESETS[id][k]))) ?? 'custom';
+
+/* Put the settings into the boxes. Not while typing in one of them. */
+function fill() {
+  for (const id of ['a', 'b', 'c', 'x0', 'y0', 'u0', 's0', 's1', 't0', 't1', 'n', 'curve']) if (document.activeElement !== $(id)) $(id).value = S.cfg[id];
+  for (const k in S.show) $('show-' + k).checked = S.show[k];
+  $('opacity').value = S.opacity;
+  document.querySelectorAll('.own').forEach(e => e.hidden = S.cfg.curve !== 'custom');
+}
+
+function refresh() {
+  const { cfg, facts, i0 } = model, [head, rest] = note(), html = `<b>${head}</b> ${rest.replace(/ (=|≈) /g, '\u00a0$1\u00a0').replace(/x, y\)/g, 'x,\u00a0y)')}`, id = presetOf(cfg);
+  if ($('note').dataset.html !== html) { $('note').dataset.html = html; $('note').innerHTML = html; }
+  $('equation').innerHTML = equation(cfg);
+  if (document.activeElement !== $('preset') || $('preset').value !== 'custom') $('preset').value = presetOf(S.cfg);
+  document.querySelectorAll('[data-step]').forEach(el => { const [p, focus] = STEPS[el.dataset.step]; el.setAttribute('aria-pressed', matches(cfg, { ...BASE, ...PRESETS[p] }) && (p !== 'transport' || focus === S.focus)); });
+  document.querySelectorAll('[data-view]').forEach(el => { const [turn, tilt] = VIEWS[el.dataset.view]; el.setAttribute('aria-pressed', Math.abs(S.turn - turn) + Math.abs(S.tilt - tilt) < 1e-6); });
+  const where = { 'x-axis': 'x', 'y-axis': 'y' }[cfg.curve] ?? 's', now = place(chosen, S.t), u0 = chosen.u[i0];
+  $('s').min = cfg.s0; $('s').max = cfg.s1; $('s').value = S.s; $('t').min = model.lo; $('t').max = model.hi; $('t').value = S.t;
+  $('s-out').textContent = `from ${says(where, S.s)}${Number.isFinite(u0) ? ', ' + says('u', u0) : ''}`;
+  $('t-out').textContent = `${says('t', S.t)}, ${now ? says('u', now.u) : 'no value'}`;
+  $('s').setAttribute('aria-valuetext', $('s-out').textContent); $('t').setAttribute('aria-valuetext', $('t-out').textContent);
+  $('exact').innerHTML = id !== 'custom' && cfg.curve === 'x-axis' ? `Here the starting curve is u = g(x) on y = 0, with g(s) = <code>${safe(nice(cfg.u0))}</code>, and the exact solution is <code>${PRESETS[id].exact.replace(/\^\((.*?)\)|\^(\w)/g, '<sup>$1$2</sup>')}</code>.` : 'On this picture the lines are followed numerically, in small steps.';
+  $('plot').setAttribute('aria-label', `The surface u of x and y, built from characteristic lines. The chosen line starts ${$('s-out').textContent}. Along it: ${$('t-out').textContent}. Arrow keys turn the picture.`);
+  draw();
+}
+
+/* ──── The picture: a box with x to the right, y going back and u up, seen without perspective, so equal heights look equal ──── */
+const canvas = $('plot'), ctx = canvas.getContext('2d'), sheet = document.createElement('canvas'), sctx = sheet.getContext('2d');
+let onScreen = {};                                  // where things ended up, for dragging
+const mix = (p, q, k) => p + (q - p) * k;
+
+function draw() {
+  const W = canvas.clientWidth, H = canvas.clientHeight, dpr = Math.min(3, window.devicePixelRatio || 1);
+  if (!W || !H) return;
+  for (const c of [canvas, sheet]) if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
+  for (const c of [ctx, sctx]) { c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.lineJoin = c.lineCap = 'round'; }
+
+  const { i0 } = model, small = W < 560, brief = W < 760, HALF = { x: small ? 4.2 : 5, y: small ? 2.2 : 2.6, u: Math.min(3, Math.max(2.1, 2.1 + 3 * (H / W - 0.72))) };
+  const old = morph?.model, k0 = morph?.p ?? 1;
+  const blend = (now, was) => !was || k0 === 1 ? now : Object.fromEntries(['x', 'y', 'u'].map(q => [q, now[q].map((v, i) => Number.isFinite(was[q][i]) ? mix(was[q][i], v, k0) : v)]));
+  const box = old ? Object.fromEntries(['x', 'y', 'u'].map(q => [q, [0, 1].map(i => mix(old.box[q][i], model.box[q][i], k0))])) : model.box;
+  const rows = model.rows.map((r, i) => blend(r, old?.rows[i])), rails = model.rails.map((r, i) => blend(r, old?.rails[i])), line = blend(chosen, morph?.chosen);
+  const at = model.index(S.t);
+
+  // projection
+  const [ct, st, cp, sp] = [Math.cos(S.turn), Math.sin(S.turn), Math.cos(S.tilt), Math.sin(S.tilt)];
+  const unit = (q, v) => HALF[q] * (2 * (v - box[q][0]) / (box[q][1] - box[q][0]) - 1);
+  const flat = (x, y, u) => { const X = unit('x', x), Y = unit('y', y), U = unit('u', u); return [X * ct - Y * st, (X * st + Y * ct) * sp + U * cp, (X * st + Y * ct) * cp - U * sp]; };
+  const corners = [0, 1].flatMap(i => [0, 1].flatMap(j => [0, 1].map(k => flat(box.x[i], box.y[j], box.u[k])))), xs = corners.map(c => c[0]), ys = corners.map(c => c[1]);
+  const pad = small ? [42, 42, 30, 42] : [62, 62, 38, 54], spanX = Math.max(...xs) - Math.min(...xs), spanY = Math.max(...ys) - Math.min(...ys);   // left, right, top, bottom
+  const scale = S.zoom * Math.min((W - pad[0] - pad[1]) / spanX, (H - pad[2] - pad[3]) / spanY);
+  const cx = pad[0] + (W - pad[0] - pad[1]) / 2, cy = pad[2] + (H - pad[2] - pad[3]) / 2;
+  const P = (x, y, u) => { const f = flat(x, y, u); return [cx + scale * f[0], cy - scale * f[1], f[2]]; };
+
+  const point = (r, f) => { const i = Math.min(K, Math.max(0, Math.floor(f))), j = Math.min(K, i + 1), k = f - i; return k < 1e-9 ? [r.x[i], r.y[i], r.u[i]] : ['x', 'y', 'u'].map(q => mix(r[q][i], r[q][j], k)); };
+  const part = (r, f0, f1) => { const out = [point(r, f0)]; for (let i = Math.floor(f0) + 1; i < f1; i++) out.push([r.x[i], r.y[i], r.u[i]]); out.push(point(r, f1)); return out; };
+  const planes = ['x', 'y', 'u'].flatMap((q, a) => [[a, 1, box[q][0]], [a, -1, box[q][1]]]).map(([a, s, v]) => p => s * (p[a] - v) + 1e-7);
+  const inside = p => planes.every(f => f(p) >= 0);
+  const cut = (p, q, f) => { const k = f(p) / (f(p) - f(q)); return p.map((v, i) => mix(v, q[i], k)); };
+
+  const trail = (c, pts, floor) => {                // a line in the box, cut at its walls
+    let open = false;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      let [p, q] = [pts[i], pts[i + 1]].map(v => floor ? [v[0], v[1], box.u[0]] : v), ok = Number.isFinite(p[0] + p[1] + p[2] + q[0] + q[1] + q[2]);
+      if (ok) for (const f of planes) { const [m, n] = [f(p), f(q)]; if (m < 0 && n < 0) { ok = false; break; } if (m < 0) { p = cut(p, q, f); open = false; } else if (n < 0) q = cut(p, q, f); }
+      if (!ok) { open = false; continue; }
+      if (!open) c.moveTo(...P(...p).slice(0, 2));
+      c.lineTo(...P(...q).slice(0, 2)); open = inside(pts[i + 1]) || floor;
+    }
+  };
+  const stroke = (pts, color, width, { floor, dash = [], alpha = 1 } = {}) => { ctx.beginPath(); for (const p of pts) trail(ctx, p, floor); ctx.setLineDash(dash); ctx.globalAlpha = alpha; ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(); ctx.globalAlpha = 1; ctx.setLineDash([]); };
+
+  // names, each put at the first of its places that is free
+  const taken = [], avoid = [], text = (s, x, y, places, color, font) => {
+    ctx.font = font; const w = ctx.measureText(s).width, h = parseInt(font.match(/(\d+)px/)[1]) * 1.1;
+    let best = null;
+    places.forEach(([dx, dy, ax = x, ay = y], i) => {
+      const r = [ax + dx - (dx < 0 ? w : dx > 0 ? 0 : w / 2), ay + dy - h / 2, w, h];
+      const out = Math.max(0, 2 - r[0], r[0] + w + 2 - W) * 40 + Math.max(0, 2 - r[1], r[1] + h + 2 - H) * 40;
+      const hit = taken.reduce((sum, q) => sum + Math.max(0, Math.min(r[0] + w, q[0] + q[2]) - Math.max(r[0], q[0]) + 4) * Math.max(0, Math.min(r[1] + h, q[1] + q[3]) - Math.max(r[1], q[1]) + 2), 0);
+      const over = avoid.reduce((n, q) => n + (q[0] > r[0] - 5 && q[0] < r[0] + w + 5 && q[1] > r[1] - 3 && q[1] < r[1] + h + 3), 0) * 9;
+      if (!best || out + hit + over + i < best.cost) best = { cost: out + hit + over + i, r };
+    });
+    const [l, t] = best.r; taken.push(best.r);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineWidth = 6; ctx.strokeStyle = '#0b0b10'; ctx.strokeText(s, l, t + h / 2); ctx.fillStyle = color; ctx.fillText(s, l, t + h / 2);
+  };
+  const FAMILY = '"JetBrains Mono", ui-monospace, Menlo, monospace', tiny = `12px ${FAMILY}`, mid = `500 ${small ? 13 : 16}px ${FAMILY}`, big = `700 ${small ? 17 : 22}px ${FAMILY}`;
+
+  // floor, grid and axes
+  const [X0, X1] = box.x, [Y0, Y1] = box.y, [U0, U1] = box.u;
+  const path = pts => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); };
+  const seg = (p, q, color, width = 1) => { path([P(...p), P(...q)]); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(); };
+  path([P(X0, Y0, U0), P(X1, Y0, U0), P(X1, Y1, U0), P(X0, Y1, U0)]); ctx.fillStyle = '#14141c'; ctx.fill();
+  const ticks = (l, h, n) => { const raw = (h - l) / n, e = 10 ** Math.floor(Math.log10(raw)), d = [1, 2, 5, 10].find(v => v * e >= raw * 0.999) * e, out = []; for (let v = Math.ceil(l / d - 1e-6) * d; v <= h + d * 1e-6; v += d) out.push(Math.abs(v) < d * 1e-6 ? 0 : v); return out; };
+  const low = (p, q) => P(...p)[1] >= P(...q)[1] - 0.01, my = (Y0 + Y1) / 2, mx = (X0 + X1) / 2;
+  const nearY = low([mx, Y0, U0], [mx, Y1, U0]) ? Y0 : Y1, nearX = low([X0, my, U0], [X1, my, U0]) ? X0 : X1;
+  const tx = ticks(X0, X1, small ? 4 : 6), ty = ticks(Y0, Y1, 4), seenU = U1 - (U1 - U0) * 0.025, tu = ticks(U0 + (U1 - U0) * 0.2, seenU, 3);
+  for (const v of tx) seg([v, Y0, U0], [v, Y1, U0], '#262632'); for (const v of ty) seg([X0, v, U0], [X1, v, U0], '#262632');
+  const away = (p, q) => { const [a, b] = [P(...p), P(...q)], d = Math.hypot(a[0] - b[0], a[1] - b[1]); return d < 8 ? [0, 1] : [(a[0] - b[0]) / d, (a[1] - b[1]) / d]; };
+  const axis = (color, name, values, spot, ends, dir, far = 17) => {
+    const [p, q] = ends.map(e => P(...e)), len = Math.hypot(p[0] - q[0], p[1] - q[1]);
+    if (len < 40) return;
+    seg(...ends, '#6f6f84');
+    const last = []; values.forEach(v => { const s = P(...spot(v)), x = s[0] + dir[0] * far, y = s[1] + dir[1] * far; if (last.some(l => Math.hypot(l[0] - x, l[1] - y) < 26)) return; last.push([x, y]); text(num(v), x, y, [[0, 0]], '#aaaabc', tiny); });
+    text(name, (p[0] + q[0]) / 2 + dir[0] * (far + 22), (p[1] + q[1]) / 2 + dir[1] * (far + 22), [[0, 0]], color, `700 16px ${FAMILY}`);
+  };
+  axis('#ececf4', 'x', tx, v => [v, nearY, U0], [[X0, nearY, U0], [X1, nearY, U0]], away([mx, nearY, U0], [mx, Y0 + Y1 - nearY, U0]));
+  axis('#ececf4', 'y', ty, v => [nearX, v, U0], [[nearX, Y0, U0], [nearX, Y1, U0]], away([nearX, my, U0], [X0 + X1 - nearX, my, U0]));
+  const post = [[X0, Y0], [X0, Y1], [X1, Y0], [X1, Y1]].reduce((p, q) => P(...q, U0)[0] < P(...p, U0)[0] - 0.01 ? q : p);
+  if (cp > 0.3) axis('#ececf4', 'u', tu, v => [...post, v], [[...post, U0], [...post, U1]], [-1, 0], 16);
+
+  // the lines, seen from above, drawn on the floor
+  if (S.show.floor) stroke(rails.map(r => part(r, 0, K)), '#8d5262', 1, { floor: true, alpha: 0.55 });
+
+  // the surface: opaque strips, far ones first, then laid on the picture as one sheet
+  if (S.show.surface && !model.facts.flat && at > 1e-6) {
+    const cuts = []; for (let k = 0; k < at; k += 5) cuts.push(k); cuts.push(at);
+    const grid = rows.map(r => cuts.map(k => point(r, k))), quads = [];
+    for (let i = 0; i < M; i++) for (let j = 0; j + 1 < cuts.length; j++) {
+      let poly = [grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]];
+      if (!poly.every(p => Number.isFinite(p[0] + p[1] + p[2]))) continue;
+      const u = (poly[0][2] + poly[1][2] + poly[2][2] + poly[3][2]) / 4;
+      if (!poly.every(inside)) for (const f of planes) poly = poly.flatMap((p, n) => { const q = poly[(n + 1) % poly.length], a = f(p) >= 0, b = f(q) >= 0; return a ? (b ? [p] : [p, cut(p, q, f)]) : b ? [cut(p, q, f)] : []; });
+      if (poly.length < 3) continue;
+      const s = poly.map(p => P(...p)); quads.push({ s, u, z: s.reduce((d, p) => d + p[2], 0) / s.length });
+    }
+    quads.sort((p, q) => q.z - p.z);
+    const [ul, uh] = [U0 + (U1 - U0) * 0.22, U1];
+    for (const { s, u } of quads) {
+      const k = Math.min(1, Math.max(0, (u - ul) / (uh - ul)));
+      sctx.beginPath(); s.forEach((p, i) => i ? sctx.lineTo(p[0], p[1]) : sctx.moveTo(p[0], p[1])); sctx.closePath();
+      sctx.fillStyle = sctx.strokeStyle = `rgb(${mix(26, 150, k)},${mix(72, 240, k)},${mix(60, 176, k)})`; sctx.lineWidth = 0.8; sctx.fill(); sctx.stroke();
+    }
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = S.opacity; ctx.drawImage(sheet, 0, 0); ctx.restore();
+  }
+
+  // the chosen line stands on the floor, so its height can be compared at both ends
+  onScreen.level = null;
+  const from = Math.min(i0, at), to = Math.max(i0, at), own = to - from < 1e-6 ? [] : part(line, from, to), first = point(line, i0), here = point(line, at);
+  const okFirst = first.every(Number.isFinite) && inside(first), okHere = here.every(Number.isFinite) && inside(here);
+  if (S.focus === 'one' && own.length) {
+    const wall = own.filter(p => p.every(Number.isFinite) && inside(p));
+    if (wall.length > 1) { path([...wall.map(p => P(...p)), ...wall.reverse().map(p => P(p[0], p[1], U0))]); ctx.fillStyle = 'rgba(255,107,138,0.17)'; ctx.fill(); }
+    stroke([own], '#ff6b8a', 2, { floor: true, dash: [5, 5] });
+    if (okFirst && okHere && Math.abs(here[2] - first[2]) > 0.06 * (U1 - U0)) {   // how high the line would be if u had stayed the same
+      const level = own.map(p => [p[0], p[1], first[2]]), top = [here[0], here[1], first[2]];
+      stroke([level, [here, top]], '#fff', 1.4, { dash: [2, 5], alpha: 0.8 }); if (inside(top)) onScreen.level = P(...top);
+    }
+    for (const [ok, p] of [[okFirst, first], [okHere, here]]) if (ok) { ctx.setLineDash([5, 5]); seg(p, [p[0], p[1], U0], '#ffffff', 1.4); ctx.setLineDash([]); }
+  }
+
+  // all the lines: thin ahead of the moving curve, strong behind it
+  const all = S.focus === 'all';
+  if (S.show.lines) { stroke(rails.map(r => part(r, at, K)), '#ff6b8a', 1, { alpha: 0.3 }); if (at > 0) stroke(rails.map(r => part(r, 0, at)), '#ff6b8a', all ? 1.7 : 1.2, { alpha: all ? 0.9 : 0.6 }); }
+
+  // arrows (a, b, c), resting on the lines
+  if (S.show.arrows) {
+    const every = Math.max(1, Math.ceil(rails.length / 10)), tau = 0.13 * (model.hi - model.lo);
+    rails.forEach((r, n) => { if (n % every === 0) for (let k = K / 8; k < K; k += K / 4) {
+      const p = [r.x[k], r.y[k], r.u[k]]; if (!p.every(Number.isFinite) || !inside(p)) continue;
+      const v = [model.a(...p), model.b(...p), model.c(...p)], [s, e] = [P(...p), P(...p.map((q, i) => q + tau * v[i]))], L = Math.hypot(e[0] - s[0], e[1] - s[1]);
+      if (!(L > 3)) continue;
+      const len = Math.min(L, 90), d = [(e[0] - s[0]) / L, (e[1] - s[1]) / L], tip = [s[0] + d[0] * len, s[1] + d[1] * len], b = Math.min(9, len * 0.6);
+      path([s, [tip[0] - d[0] * b, tip[1] - d[1] * b]]); ctx.strokeStyle = '#7fb0ff'; ctx.lineWidth = 2; ctx.stroke();
+      path([tip, [tip[0] - d[0] * b - d[1] * b / 2, tip[1] - d[1] * b + d[0] * b / 2], [tip[0] - d[0] * b + d[1] * b / 2, tip[1] - d[1] * b - d[0] * b / 2]]); ctx.fillStyle = '#7fb0ff'; ctx.fill();
+    } });
+  }
+
+  // the starting curve and the same curve carried along
+  const curve0 = rows.map(r => point(r, i0)), curve1 = rows.map(r => point(r, at)), moved = Math.abs(at - i0) > 0.05;
+  if (S.show.start) stroke([curve0], '#ffb864', small ? 3 : 4);
+  if (moved) stroke([curve1], '#6ce890', small ? 3 : 4);
+  if (own.length) { stroke([own], '#0b0b10', small ? 8 : 10); stroke([own], '#ff6b8a', small ? 4 : 5.5); }
+  if (all && S.show.lines) for (const r of rails) { const p = point(r, at); if (p.every(Number.isFinite) && inside(p)) { const s = P(...p); ctx.beginPath(); ctx.arc(s[0], s[1], small ? 2.5 : 3.5, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); } }
+
+  // where lines first meet
+  const meet = model.facts.meet;
+  if (meet && !morph && (meet.t > 0 ? S.t >= meet.t : S.t <= meet.t || at > meet.k)) {
+    const p = point(rows[meet.i], model.index(meet.t));
+    if (inside(p)) { const s = P(...p); ctx.beginPath(); ctx.arc(s[0], s[1], 9, 0, 7); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); onScreen.meet = s; } else onScreen.meet = null;
+  } else onScreen.meet = null;
+
+  // dots, values and names
+  for (const c of [S.show.start ? curve0 : [], moved ? curve1 : [], own]) for (const p of c) if (p.every(Number.isFinite) && inside(p)) avoid.push(P(...p));
+  if (S.focus === 'one' && own.length) for (const [ok, q] of [[okFirst, first], [okHere, here]]) if (ok) { const [e, f] = [P(...q), P(q[0], q[1], U0)]; for (let k = 0.06; k <= 1; k += 0.04) avoid.push([e[0], mix(e[1], f[1], k)]); }
+  if (onScreen.level) { avoid.push(...own.map(p => P(p[0], p[1], first[2]))); for (let k = 0; k <= 1; k += 0.1) avoid.push(P(here[0], here[1], mix(here[2], first[2], k))); }
+  const dots = [[okFirst, first], [okHere, here]].map(([ok, p]) => ok ? P(...p) : null);
+  for (const d of dots) if (d) { ctx.beginPath(); ctx.arc(d[0], d[1], small ? 7 : 8.5, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#0b0b10'; ctx.stroke(); taken.push([d[0] - 9, d[1] - 9, 18, 18]); }
+  const up = small ? 21 : 26, spots = [[0, -up], [-16, -up], [16, -up], [18, -6], [-18, -6], [18, 16], [-18, 16], [0, up]];
+  if (dots[0]) text(says('u', first[2]), ...dots[0].slice(0, 2), spots, '#fff', big);
+  if (moved && dots[1]) text(says('u', here[2]), ...dots[1].slice(0, 2), spots, '#fff', big);
+  if (onScreen.level) { text('starting height', ...onScreen.level.slice(0, 2), [[12, 0], [0, -14], [0, 14], [-12, -8]], '#d6d6e2', `${small ? 12 : 14}px ${FAMILY}`); }
+  if (moved && !okHere && own.length && okFirst) { const last = own.filter(p => p.every(Number.isFinite) && inside(p)).at(at >= i0 ? -1 : 0); if (last) text('leaves the picture', ...P(...last).slice(0, 2), spots, '#ff9db1', mid); }
+  if (onScreen.meet) text('lines meet', onScreen.meet[0], onScreen.meet[1], [[16, 16], [-16, 16], [0, 26], [16, -16], [0, -26]], '#fff', mid);
+
+  const shown = pts => pts.filter(p => p.every(Number.isFinite) && inside(p)), same = (pts, a) => pts.every(p => Math.abs(p[a] - pts[0][a]) < 1e-6) && !morph;
+  nameEnd = (pts, s, color, places) => { const v = shown(pts).map(p => P(...p)); if (!v.length) return; const deep = v.reduce((p, q) => q[1] > p[1] ? q : p); text(s, v.at(-1)[0], v.at(-1)[1], [...places, [0, 26, ...deep], [-14, 20, ...deep], [14, 22, ...deep], [0, -24, ...v[0]], [14, -20, ...v[0]]], color, mid); };
+  const { cfg } = model, g = v => nice(cfg.u0).replace(/(?<![a-z])s(?![a-z])/gi, v);
+  if (S.show.start) nameEnd(curve0, (brief ? '' : { 'x-axis': 'y = 0: ', 'y-axis': 'x = 0: ' }[cfg.curve] ?? 'start: ') + `u = ${g({ 'x-axis': 'x', 'y-axis': 'y' }[cfg.curve] ?? 's')}`, '#ffb864', [[14, 12], [0, 26], [14, -16], [-14, 26], [-14, -18], [0, -24], [14, 40], [14, -40]]);
+  const v1 = shown(curve1);
+  if (moved && v1.length) nameEnd(curve1, (same(v1, 1) ? says('y', v1[0][1]) : same(v1, 0) ? says('x', v1[0][0]) : says('t', S.t)) + (brief || model.facts.source || model.facts.clash || model.facts.meet || model.facts.flat || morph ? '' : model.facts.rigid ? ': same shape' : ': same values'), '#6ce890', [[12, -14], [12, 14], [0, -24], [0, 24], [-12, -16], [-12, 16]]);
+
+  onScreen = { ...onScreen, dots, curve0: curve0.map(p => p.every(Number.isFinite) ? P(...p) : null), line: Array.from({ length: K + 1 }, (_, i) => { const p = point(line, i); return p.every(Number.isFinite) ? P(...p) : null; }) };
+}
+
+/* ──── Dragging: a white dot moves along its curve, anywhere else turns the picture ──── */
+function nearest(points, x, y) {                    // fractional index of the closest place on a polyline
+  let best = [Infinity, 0];
+  for (let i = 0; i + 1 < points.length; i++) { const [p, q] = [points[i], points[i + 1]]; if (!p || !q) continue; const dx = q[0] - p[0], dy = q[1] - p[1], k = Math.min(1, Math.max(0, ((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(p[0] + k * dx - x, p[1] + k * dy - y); if (d < best[0]) best = [d, i + k]; }
+  return best[1];
+}
+let drag = null;
+const spot = e => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const hit = ([x, y], reach) => { const d = (onScreen.dots ?? []).map(p => p ? Math.hypot(p[0] - x, p[1] - y) : Infinity); return Math.min(...d) > reach ? null : d[1] <= d[0] ? 't' : 's'; };
+canvas.addEventListener('pointerdown', e => {
+  if (e.button) return;
+  drag = { what: hit(spot(e), e.pointerType === 'mouse' ? 18 : 30) ?? 'turn', x: e.clientX, y: e.clientY };
+  canvas.setPointerCapture(e.pointerId); canvas.classList.toggle('turning', drag.what === 'turn'); moves.delete('look');
+  if (drag.what !== 'turn') stopPlaying();
+});
+canvas.addEventListener('pointermove', e => {
+  const p = spot(e);
+  if (!drag) { canvas.classList.toggle('dot', !!hit(p, 18)); return; }
+  if (drag.what === 's') choose(mix(model.cfg.s0, model.cfg.s1, nearest(onScreen.curve0, ...p) / M));
+  else if (drag.what === 't') { const f = nearest(onScreen.line, ...p), i = Math.floor(f), j = Math.min(K, i + 1); moveTo(mix(model.ts[i], model.ts[j], f - i)); }
+  else { S.turn += (e.clientX - drag.x) * 0.006; S.tilt = Math.min(Math.PI / 2, Math.max(-Math.PI / 2, S.tilt + (e.clientY - drag.y) * 0.006)); drag.x = e.clientX; drag.y = e.clientY; wake(); }
+});
+for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, () => { drag = null; canvas.classList.remove('turning'); });
+canvas.addEventListener('touchstart', e => { const t = e.touches[0]; if (e.touches.length === 1 && hit(spot(t), 30)) e.preventDefault(); }, { passive: false });   // a finger on a dot must not scroll the page
+const zoomBy = k => { moves.delete('look'); S.zoom = Math.min(4, Math.max(0.5, S.zoom * k)); wake(); };
+const stacked = matchMedia('(max-width: 900px)');
+canvas.addEventListener('wheel', e => { if (stacked.matches && !e.ctrlKey) return; e.preventDefault(); zoomBy(Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+canvas.addEventListener('keydown', e => {
+  const d = { ArrowLeft: [-0.1, 0], ArrowRight: [0.1, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] }[e.key];
+  if (d) { moves.delete('look'); S.turn += d[0]; S.tilt = Math.min(Math.PI / 2, Math.max(-Math.PI / 2, S.tilt + d[1])); wake(); }
+  else if (e.key === '+' || e.key === '=') zoomBy(1.15); else if (e.key === '-') zoomBy(1 / 1.15); else return;
+  e.preventDefault();
 });
 
-// ─── Init ───
-buildVisualization();
-applyVisibility();
-animate();
+/* ──── Wiring ──── */
+document.querySelectorAll('[data-step]').forEach(el => el.addEventListener('click', () => tell(el.dataset.step)));
+document.querySelectorAll('[data-view]').forEach(el => el.addEventListener('click', () => look(...VIEWS[el.dataset.view])));
+document.querySelectorAll('[data-zoom]').forEach(el => el.addEventListener('click', () => zoomBy(+el.dataset.zoom)));
+$('s').addEventListener('input', e => choose(+e.target.value));
+$('t').addEventListener('input', e => moveTo(+e.target.value));
+$('play').addEventListener('click', () => { if (moves.has('time')) { stopPlaying(); wake(); return; } const from = S.t > model.hi - 1e-6 ? model.lo : S.t; sweep(from, Math.max(300, 3600 * (model.hi - from) / (model.hi - model.lo))); });
+$('preset').addEventListener('change', e => pick(e.target.value));
+for (const id of ['a', 'b', 'c', 'x0', 'y0', 'u0']) $(id).addEventListener('input', e => { stopPlaying(); setConfig({ [id]: e.target.value }); wake(); });
+for (const id of ['s0', 's1', 't0', 't1', 'n']) $(id).addEventListener('input', e => { stopPlaying(); typed.add(id); setConfig({ [id]: e.target.valueAsNumber, ...(id[0] === 's' ? { frame: null } : {}) }); wake(); });
+for (const id of ['a', 'b', 'c', 'x0', 'y0', 'u0', 's0', 's1', 't0', 't1', 'n']) $(id).addEventListener('change', () => { if (model.cfg.n !== Math.round(S.cfg.n)) S.cfg.n = model.rails.length; if (!$('error').textContent) { S.cfg.n = model.rails.length; S.cfg.t0 = model.lo; S.cfg.t1 = model.hi; $('n').value = S.cfg.n; $('t0').value = S.cfg.t0; $('t1').value = S.cfg.t1; } });
+$('curve').addEventListener('change', e => { stopPlaying(); setConfig({ curve: e.target.value, frame: null }, { glide: true }); fill(); wake(); });
+for (const k in SHOW) $('show-' + k).addEventListener('change', e => { S.show[k] = e.target.checked; wake(); });
+$('opacity').addEventListener('input', e => { S.opacity = +e.target.value; wake(); });
+new ResizeObserver(wake).observe(canvas);
+document.fonts?.ready.then(wake);
+fill(); refresh();
 </script>
 </body>
 </html>
