@@ -3,383 +3,264 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Fourier Series — Function Approximation</title>
+<title>Fourier Series</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Source+Serif+4:ital,wght@0,300;0,400;0,600;1,300&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap');
 
+  :root {
+    --navy: #0b2148; --navy-deep: #081a3a; --line: #24406f; --fill: #15305f; --fill-hover: #1d3c74;
+    --ink: #fff; --text: #d5dff2; --muted: #9fb3d6;
+    --target: #8fa6cf; --spike: #ff4f33; --spike-text: #ff8f78; --sin: #5b8def; --cos: #d08a1e;
+    --sans: Inter, system-ui, sans-serif; --mono: 'JetBrains Mono', monospace; --serif: 'Source Serif 4', Georgia, serif;
+  }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-
   body {
-    background: #0a0a0f;
-    color: #c8c8d0;
-    font-family: 'JetBrains Mono', monospace;
-    overflow: hidden;
-    height: 100vh;
-    display: flex;
+    height: 100vh; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) 328px;
+    background: var(--navy); color: var(--text); font: 14px/1.5 var(--sans);
   }
+  * { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; background: var(--fill); border: 0; border-radius: 8px; transition: background .15s, color .15s; }
+  button:hover { background: var(--fill-hover); color: var(--ink); }
+  button[aria-pressed="true"] { background: var(--ink); color: var(--navy); }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  input[type="text"], input[type="number"] {
+    width: 100%; min-width: 0; padding: 8px 10px; background: var(--navy); border: 1px solid var(--line); border-radius: 8px;
+    color: var(--ink); font-family: var(--mono); -moz-appearance: textfield;
+  }
+  input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  input.invalid { border-color: var(--spike); }
 
-  .sidebar {
-    width: 360px; min-width: 360px; height: 100vh;
-    background: rgba(10,10,18,0.95);
-    backdrop-filter: blur(14px);
-    border-right: 1px solid rgba(255,255,255,0.06);
-    display: flex; flex-direction: column; z-index: 10; overflow-y: auto;
-  }
-  .sidebar::-webkit-scrollbar { width: 4px; }
-  .sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+  /* ── Left: the lesson, the graph and the waves ── */
+  .stage { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 20px 28px 16px; overflow-y: auto; }
+  .stage > * { flex-shrink: 0; }
+  .back { color: var(--muted); font-size: 13px; text-decoration: none; }
+  .back:hover { color: var(--ink); }
+  .title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 20px; margin-top: 4px; }
+  h1 { font: 400 30px/1.2 var(--serif); color: var(--ink); }
+  .lead { color: var(--muted); }
+  .try { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .try span { color: var(--muted); margin-right: 4px; }
+  .try button { padding: 7px 14px; font-family: var(--mono); font-weight: 500; }
+  .note { font: 400 18px/1.45 var(--serif); max-width: 880px; min-height: 2.9em; text-wrap: pretty; }
+  .note b { font-weight: 600; color: var(--ink); }
 
-  .sidebar-header { padding: 22px 26px 18px; border-bottom: 1px solid rgba(255,255,255,0.06); }
-  .sidebar-header h1 { font-family: 'Source Serif 4', serif; font-weight: 300; font-size: 18px; color: #e8e8f0; margin-bottom: 3px; letter-spacing: 0.5px; }
-  .sidebar-header .subtitle { font-size: 11px; color: #666; font-weight: 300; }
+  .readout { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 28px; }
+  .big-n { font: 600 34px/1 var(--mono); color: var(--ink); min-width: 6.2ch; }
+  .legend { display: grid; gap: 2px; font-size: 13px; }
+  .legend div { display: flex; align-items: center; gap: 8px; }
+  .legend i { width: 26px; border-top: 3px solid var(--ink); }
+  .legend i.f { border-top: 2px dashed var(--target); }
+  .stats { display: flex; flex-wrap: wrap; gap: 4px 24px; margin-left: auto; }
+  .stats dt { color: var(--muted); font-size: 12px; }
+  .stats dd { font: 500 14px/1.4 var(--mono); color: var(--ink); }
+  .stats small { font: 400 12px var(--sans); color: var(--muted); }
 
-  .back-link { display: inline-block; font-size: 10px; color: #555; text-decoration: none; margin-bottom: 10px; letter-spacing: 1px; text-transform: uppercase; transition: color 0.2s; }
-  .back-link:hover { color: #6c8aff; }
+  .plot { flex: 1 0 260px; position: relative; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+  canvas.dragging { cursor: grabbing; }
+  .reset { position: absolute; right: 0; bottom: -2px; padding: 3px 10px; font-size: 12px; color: var(--muted); }
 
-  .panel { padding: 18px 26px; border-bottom: 1px solid rgba(255,255,255,0.04); }
-  .panel:last-child { border-bottom: none; }
+  .waves { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  #play-btn { min-width: 118px; padding: 9px 14px; font-weight: 500; }
+  .waves input[type="range"] {
+    flex: 1 1 200px; height: 20px; background: none; -webkit-appearance: none; appearance: none; cursor: pointer;
+  }
+  .waves input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--ink) var(--p, 7%), var(--line) 0); }
+  .waves input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--ink) var(--p, 7%), var(--line) 0); }
+  .waves input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -7px; border-radius: 50%; background: var(--ink); }
+  .waves input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--ink); }
+  .stepper { display: flex; gap: 4px; }
+  .stepper button { width: 40px; font: 500 13px var(--mono); }
+  .stepper input { width: 62px; text-align: center; }
+  .max { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+  .max input { width: 56px; padding: 5px 6px; text-align: center; font-size: 13px; }
 
-  .section-title { font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; color: #6c8aff; margin: 0 0 12px; }
+  .recipe { border-top: 1px solid var(--line); padding-top: 10px; }
+  .recipe-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; }
+  h2 { font: 600 14px var(--sans); color: var(--ink); }
+  .key { display: none; align-items: center; gap: 6px; font-size: 13px; }
+  .key::before { content: ''; width: 10px; height: 10px; border-radius: 2px; background: var(--c); }
+  #bar-text { margin-left: auto; font-size: 13px; color: var(--muted); }
+  #bar-text b { font: 500 14px var(--mono); color: var(--ink); }
+  #bars { display: block; width: 100%; height: 88px; margin-top: 6px; touch-action: pan-y; border-radius: 4px; }
+  #bars text { font: 12px var(--mono); fill: var(--muted); text-anchor: middle; }
 
-  .field { margin-bottom: 14px; }
-  .field:last-child { margin-bottom: 0; }
-  .field label { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: #666; margin-bottom: 6px; }
-  .field-value { float: right; font-size: 11px; color: #6c8aff; font-weight: 500; }
-
-  .field input[type="text"], .field input[type="number"] {
-    width: 100%; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
-    color: #e8e8f0; font-family: 'JetBrains Mono', monospace; font-size: 12px;
-    padding: 9px 12px; border-radius: 6px; outline: none; transition: border-color 0.2s, background 0.2s;
-  }
-  .field input[type="text"]:focus, .field input[type="number"]:focus {
-    border-color: rgba(108,138,255,0.5); background: rgba(108,138,255,0.04);
-  }
-  .field input.invalid { border-color: rgba(248,113,113,0.5); background: rgba(248,113,113,0.04); }
-
-  .field input[type="range"] {
-    width: 100%; -webkit-appearance: none; appearance: none; height: 4px;
-    background: rgba(255,255,255,0.08); border-radius: 2px; outline: none;
-  }
-  .field input[type="range"]::-webkit-slider-thumb {
-    -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
-    background: #6c8aff; cursor: pointer; box-shadow: 0 0 8px rgba(108,138,255,0.4);
-  }
-  .field input[type="range"]::-moz-range-thumb {
-    width: 14px; height: 14px; border-radius: 50%; background: #6c8aff;
-    cursor: pointer; border: none; box-shadow: 0 0 8px rgba(108,138,255,0.4);
-  }
-
-  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-
-  .n-row { display: grid; grid-template-columns: 1fr 70px; gap: 10px; align-items: center; }
-  .n-row input[type="number"] { padding: 7px 10px; text-align: center; font-size: 12px; }
-
-  .n-label-row {
-    display: flex; justify-content: space-between; align-items: center;
-    margin-bottom: 6px;
-  }
-  .n-label-text {
-    font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: #666;
-  }
-  .nm-display {
-    display: inline-flex; align-items: center; gap: 0;
-    font-size: 11px; font-weight: 500;
-  }
-  .nm-display #n-display { color: #6c8aff; min-width: 18px; text-align: right; }
-  .nm-display .slash { color: #555; margin: 0 5px; font-weight: 400; }
-  /* ID selectors win over .field input[type="number"] */
-  input#n-max {
-    width: 60px !important;
-    background: transparent !important;
-    border: 1px solid rgba(108,138,255,0.3) !important;
-    color: #6c8aff !important;
-    font-family: 'JetBrains Mono', monospace !important;
-    font-size: 11px !important;
-    font-weight: 500 !important;
-    padding: 2px 4px !important;
-    border-radius: 4px !important;
-    text-align: center !important;
-    outline: none !important;
-    -moz-appearance: textfield;
-    transition: border-color 0.15s, background 0.15s;
-  }
-  input#n-max::-webkit-outer-spin-button,
-  input#n-max::-webkit-inner-spin-button {
-    -webkit-appearance: none; margin: 0;
-  }
-  input#n-max:focus, input#n-max:hover {
-    border-color: rgba(108,138,255,0.7) !important;
-    background: rgba(108,138,255,0.08) !important;
-  }
-
-  .n-stepper {
-    display: grid; grid-template-columns: auto auto 1fr auto auto;
-    gap: 6px; margin-top: 10px; align-items: center;
-  }
-  .n-stepper input[type="number"] {
-    width: 100%; text-align: center; padding: 8px 6px;
-    font-size: 13px; font-weight: 500; color: #e8e8f0;
-  }
-  .n-step {
-    padding: 8px 10px; font-family: 'JetBrains Mono', monospace; font-size: 11px;
-    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
-    color: #999; border-radius: 6px; cursor: pointer; transition: all 0.15s;
-    min-width: 38px; user-select: none;
-  }
-  .n-step:hover { border-color: rgba(108,138,255,0.5); color: #6c8aff; background: rgba(108,138,255,0.06); }
-  .n-step:active { transform: scale(0.95); background: rgba(108,138,255,0.12); }
-  .n-hint { font-size: 9px; color: #555; margin-top: 6px; line-height: 1.5; letter-spacing: 0.3px; }
-  .n-hint kbd { font-family: 'JetBrains Mono', monospace; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); padding: 0 4px; border-radius: 3px; color: #888; font-size: 9px; }
-
-  .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
-  .preset-btn {
-    padding: 7px 8px; font-family: 'JetBrains Mono', monospace; font-size: 10px;
-    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
-    color: #999; border-radius: 6px; cursor: pointer; transition: all 0.2s;
-    text-align: left;
-  }
-  .preset-btn:hover { border-color: rgba(108,138,255,0.4); color: #c8c8d0; background: rgba(108,138,255,0.05); }
-  .preset-btn .pn { color: #6c8aff; font-size: 9px; text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 2px; }
-
-  .interval-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
-  .interval-row .dash { color: #555; font-size: 11px; text-align: center; }
-  .interval-row input { text-align: center; }
-
-  .quick-bounds { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
-  .qb-btn {
-    flex: 1; padding: 5px 8px; font-family: 'JetBrains Mono', monospace; font-size: 10px;
-    background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
-    color: #888; border-radius: 5px; cursor: pointer; transition: all 0.2s;
-  }
-  .qb-btn:hover { border-color: rgba(108,138,255,0.3); color: #c8c8d0; }
-
-  .info-box {
-    background: rgba(108,138,255,0.05); border: 1px solid rgba(108,138,255,0.12);
-    border-radius: 8px; padding: 12px 14px; font-size: 11px; line-height: 1.6;
-    color: #999; margin-top: 6px;
-  }
-  .info-box .formula {
-    font-family: 'Source Serif 4', serif; font-style: italic; color: #b8b8c8;
-    font-size: 13px; display: block; text-align: center; margin: 6px 0;
-  }
-  .info-box strong { color: #b0b0c0; font-weight: 500; }
-  .info-box code { background: rgba(255,255,255,0.06); padding: 1px 5px; border-radius: 3px; color: #b8b8c8; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; }
-
-  .legend { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
-  .legend-item { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #999; }
-  .legend-line { width: 20px; height: 2px; border-radius: 1px; flex-shrink: 0; }
-
-  .checkbox-field { display: flex; align-items: center; gap: 8px; margin: 6px 0; cursor: pointer; font-size: 11px; color: #999; }
-  .checkbox-field input[type="checkbox"] { accent-color: #6c8aff; width: 14px; height: 14px; cursor: pointer; }
-
-  .err-msg { color: #f87171; font-size: 10px; margin-top: 5px; min-height: 12px; line-height: 1.4; }
-
-  .canvas-area { flex: 1; height: 100vh; position: relative; overflow: hidden; }
-  canvas#plot { display: block; width: 100%; height: 100%; cursor: grab; }
-  canvas#plot.dragging { cursor: grabbing; }
-
-  .topbar { position: absolute; top: 16px; left: 16px; z-index: 5; display: flex; gap: 8px; }
-  .reset-btn {
-    padding: 9px 14px; background: rgba(10,10,20,0.85); backdrop-filter: blur(10px);
-    border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;
-    color: #c8c8d0; font-family: 'JetBrains Mono', monospace; font-size: 11px;
-    text-transform: uppercase; letter-spacing: 1px; cursor: pointer; transition: all 0.2s;
-    display: flex; align-items: center; gap: 6px;
-  }
-  .reset-btn:hover { border-color: rgba(108,138,255,0.4); color: #6c8aff; }
-  .reset-btn svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 1.8; }
-
-  .nav-hint {
-    position: absolute; bottom: 16px; left: 16px; z-index: 5;
-    font-size: 10px; color: #555; line-height: 1.6;
-    background: rgba(10,10,20,0.6); border: 1px solid rgba(255,255,255,0.04);
-    border-radius: 6px; padding: 7px 11px;
-    pointer-events: none;
-  }
-  .nav-hint kbd {
-    font-family: 'JetBrains Mono', monospace; font-size: 9px;
-    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
-    padding: 1px 5px; border-radius: 3px; color: #888;
-  }
-
-  .stats-overlay {
-    position: absolute; top: 16px; right: 16px; z-index: 5;
-    background: rgba(10,10,20,0.85); backdrop-filter: blur(10px);
-    border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;
-    padding: 12px 16px; font-size: 11px; color: #c8c8d0; min-width: 180px;
-  }
-  .stats-overlay .row { display: flex; justify-content: space-between; padding: 3px 0; gap: 14px; }
-  .stats-overlay .lbl { color: #666; }
-  .stats-overlay .val { color: #6c8aff; font-weight: 500; }
-
-  .coeffs-overlay {
-    position: absolute; bottom: 16px; right: 16px; z-index: 5;
-    background: rgba(10,10,20,0.88); backdrop-filter: blur(10px);
-    border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;
-    padding: 10px 14px; font-size: 10px; color: #c8c8d0;
-    max-height: 240px; overflow-y: auto; max-width: 280px;
-    font-family: 'JetBrains Mono', monospace;
-  }
-  .coeffs-overlay::-webkit-scrollbar { width: 3px; }
-  .coeffs-overlay::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 2px; }
-  .coeffs-overlay .ch { color: #6c8aff; text-transform: uppercase; letter-spacing: 1px; font-size: 9px; margin-bottom: 6px; }
-  .coeffs-overlay table { border-collapse: collapse; width: 100%; }
-  .coeffs-overlay td { padding: 2px 8px 2px 0; }
-  .coeffs-overlay .idx { color: #555; }
-  .coeffs-overlay .coef-name { color: #888; }
-  .coeffs-overlay .coef-val { color: #c8c8d0; text-align: right; }
-
-  .play-btn {
-    padding: 9px 16px; background: rgba(10,10,20,0.85); backdrop-filter: blur(10px);
-    border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;
-    color: #c8c8d0; font-family: 'JetBrains Mono', monospace; font-size: 11px;
-    text-transform: uppercase; letter-spacing: 1px; cursor: pointer; transition: all 0.2s;
-    display: flex; align-items: center; gap: 8px;
-  }
-  .play-btn:hover { border-color: rgba(108,138,255,0.4); color: #6c8aff; }
-  .play-btn.playing { color: #6c8aff; border-color: rgba(108,138,255,0.4); }
+  /* ── Right: what to draw ── */
+  .side { background: var(--navy-deep); padding: 20px 20px 28px; overflow-y: auto; display: flex; flex-direction: column; gap: 24px; }
+  .side h2 { margin-bottom: 8px; }
+  .err { color: var(--spike-text); font-size: 13px; margin-top: 6px; }
+  .err:empty { display: none; }
+  .presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+  .preset { padding: 7px 2px 5px; font-size: 12px; line-height: 1.3; }
+  .preset svg { display: block; width: 100%; height: 28px; padding: 0 8px; margin-bottom: 3px; }
+  .preset path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+  .interval { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
+  .interval input { text-align: center; }
+  .quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; }
+  .quick button { padding: 5px 0; font: 13px var(--mono); }
+  .check { display: flex; align-items: center; gap: 10px; padding: 4px 0; cursor: pointer; }
+  .check input { width: 16px; height: 16px; accent-color: var(--sin); }
+  .side p { color: var(--text); text-wrap: pretty; }
+  .nb { white-space: nowrap; }
+  .formula sub { font-size: .7em; line-height: 0; }
+  .formula { font: italic 400 16px/1.5 var(--serif); color: var(--ink); margin: 6px 0; }
+  .side ul { list-style: none; display: grid; gap: 4px; font: 13px/1.5 var(--mono); margin-top: 8px; }
+  .side li span { display: block; font: 12px var(--sans); color: var(--muted); }
+  summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+  details + details { margin-top: 14px; }
+  .table { max-height: 260px; overflow-y: auto; margin-top: 8px; }
+  table { width: 100%; border-collapse: collapse; font: 13px/1.6 var(--mono); }
+  th { position: sticky; top: 0; background: var(--navy-deep); font-weight: 500; color: var(--muted); }
+  th, td { text-align: right; padding-right: 8px; }
 
   @media (max-width: 880px) {
-    body { flex-direction: column; overflow: auto; }
-    .sidebar { width: 100%; min-width: 0; height: auto; }
-    .canvas-area { height: 70vh; }
+    body { display: block; height: auto; overflow: auto; }
+    .stage, .side { overflow: visible; padding-left: 16px; padding-right: 16px; }
+    .stage > .plot { flex: none; height: 46vh; min-height: 300px; }
+    .stats { margin-left: 0; display: grid; grid-template-columns: repeat(2, auto); flex-basis: 100%; }
+    .try { display: grid; grid-template-columns: repeat(4, 1fr); }
+    .try span { grid-column: 1 / -1; }
+    .try button { padding: 9px 0; }
+    .note { min-height: 5.8em; }
+    #bar-text { margin-left: 0; flex-basis: 100%; }
   }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 
-<aside class="sidebar">
-  <div class="sidebar-header">
-    <a href="../../../index.html" class="back-link">← back</a>
-    <h1>Fourier Series</h1>
-    <div class="subtitle">Approximation of f(x) on [a, b]</div>
-  </div>
+<main class="stage">
+  <header>
+    <a href="../../../index.html" class="back">← All visualizations</a>
+    <div class="title">
+      <h1>Fourier series</h1>
+      <p class="lead">Almost any repeating shape can be built by adding waves. N is how many you add.</p>
+    </div>
+  </header>
 
-  <div class="panel">
-    <div class="section-title">Function f(x)</div>
-    <div class="field">
-      <input type="text" id="fn-input" value="x" autocomplete="off" spellcheck="false" placeholder="e.g. sin(x) + 0.5*cos(3*x)">
-      <div class="err-msg" id="fn-err"></div>
-    </div>
-    <div class="preset-grid">
-      <button type="button" class="preset-btn" data-fn="x"><span class="pn">Linear / Sawtooth</span>x</button>
-      <button type="button" class="preset-btn" data-fn="x*x"><span class="pn">Parabola</span>x²</button>
-      <button type="button" class="preset-btn" data-fn="x*x*x"><span class="pn">Cubic</span>x³</button>
-      <button type="button" class="preset-btn" data-fn="abs(x)"><span class="pn">V-shape</span>|x|</button>
-      <button type="button" class="preset-btn" data-fn="sign(x)"><span class="pn">Sign</span>sign(x)</button>
-      <button type="button" class="preset-btn" data-fn="(x>0)?1:0"><span class="pn">Step</span>H(x)</button>
-      <button type="button" class="preset-btn" data-fn="(abs(x)<1)?1:0"><span class="pn">Indicator</span>1<sub>|x|&lt;1</sub></button>
-      <button type="button" class="preset-btn" data-fn="pi/2-abs(x)"><span class="pn">Triangle</span>π/2−|x|</button>
-      <button type="button" class="preset-btn" data-fn="sin(x)"><span class="pn">Sin</span>sin(x)</button>
-      <button type="button" class="preset-btn" data-fn="cos(x)"><span class="pn">Cos</span>cos(x)</button>
-      <button type="button" class="preset-btn" data-fn="exp(x)"><span class="pn">Exp</span>eˣ</button>
-      <button type="button" class="preset-btn" data-fn="exp(-x*x)"><span class="pn">Gaussian</span>e<sup>−x²</sup></button>
-      <button type="button" class="preset-btn" data-fn="log(abs(x)+1)"><span class="pn">Log</span>ln(|x|+1)</button>
-      <button type="button" class="preset-btn" data-fn="sqrt(abs(x))"><span class="pn">Sqrt</span>√|x|</button>
-      <button type="button" class="preset-btn" data-fn="1/(abs(x)+0.1)"><span class="pn">Reciprocal</span>1/(|x|+0.1)</button>
-      <button type="button" class="preset-btn" data-fn="tanh(x)"><span class="pn">Tanh</span>tanh(x)</button>
-    </div>
+  <div class="try" role="group" aria-label="Try this">
+    <span>Try this</span>
+    <button type="button" data-fn="(x>0)?1:0" data-n="1">N = 1</button>
+    <button type="button" data-fn="(x>0)?1:0" data-n="7">N = 7</button>
+    <button type="button" data-fn="(x>0)?1:0" data-n="35">N = 35</button>
+    <button type="button" data-fn="pi/2-abs(x)" data-n="7">No jump</button>
   </div>
+  <p class="note" id="note" aria-live="polite"></p>
 
-  <div class="panel">
-    <div class="section-title">Number of Terms (N)</div>
-    <div class="field">
-      <div class="n-label-row">
-        <span class="n-label-text">Terms</span>
-        <span class="nm-display">
-          <span id="n-display">10</span><span class="slash">/</span><input type="number" id="n-max" value="500" min="1" step="1" title="Slider maximum (editable)">
-        </span>
-      </div>
-      <input type="range" id="n-slider" min="0" max="500" step="1" value="10" style="width:100%">
-      <div class="n-stepper">
-        <button type="button" class="n-step" data-d="-10" title="Decrease by 10">−10</button>
-        <button type="button" class="n-step" data-d="-1" title="Decrease by 1">−1</button>
-        <input type="number" id="n-number" min="0" step="1" value="10">
-        <button type="button" class="n-step" data-d="1" title="Increase by 1">+1</button>
-        <button type="button" class="n-step" data-d="10" title="Increase by 10">+10</button>
-      </div>
-      <div class="n-hint">
-        Type any N ≥ 0 · slider auto-grows · <kbd>←</kbd>/<kbd>→</kbd> on canvas (with <kbd>shift</kbd> = ±10)
-      </div>
-    </div>
-    <label class="checkbox-field">
-      <input type="checkbox" id="show-partials"> Show terms 1…N as faint curves
-    </label>
-  </div>
-
-  <div class="panel">
-    <div class="section-title">Interval [a, b]</div>
-    <div class="field">
-      <div class="interval-row">
-        <input type="text" id="a-input" value="-pi">
-        <span class="dash">→</span>
-        <input type="text" id="b-input" value="pi">
-      </div>
-      <div class="err-msg" id="ab-err"></div>
-    </div>
-    <div class="quick-bounds">
-      <button type="button" class="qb-btn" data-a="-pi" data-b="pi">±π</button>
-      <button type="button" class="qb-btn" data-a="-1" data-b="1">±1</button>
-      <button type="button" class="qb-btn" data-a="0" data-b="2*pi">[0, 2π]</button>
-      <button type="button" class="qb-btn" data-a="-2*pi" data-b="2*pi">±2π</button>
-    </div>
-  </div>
-
-  <div class="panel">
-    <div class="section-title">Display</div>
-    <label class="checkbox-field">
-      <input type="checkbox" id="periodic-extension" checked> Show periodic extension
-    </label>
-    <label class="checkbox-field">
-      <input type="checkbox" id="show-coeffs" checked> Show coefficient table
-    </label>
+  <div class="readout">
+    <div class="big-n" id="n-display">N = 7</div>
     <div class="legend">
-      <div class="legend-item"><div class="legend-line" style="background:#6c8aff"></div>Fourier sum S<sub>N</sub>(x)</div>
-      <div class="legend-item"><div class="legend-line" style="background:#f0a060"></div>Original f(x)</div>
-      <div class="legend-item"><div class="legend-line" style="background:rgba(255,255,255,0.18)"></div>Axes / period markers</div>
+      <div><i></i>Sum of the waves</div>
+      <div><i class="f"></i>Original f(x)</div>
     </div>
+    <dl class="stats">
+      <div><dt>Overshoot</dt><dd id="stat-over"></dd></div>
+      <div><dt>Largest error</dt><dd id="stat-max"></dd></div>
+      <div><dt>RMS error</dt><dd id="stat-err"></dd></div>
+      <div><dt>Period</dt><dd id="stat-L"></dd></div>
+    </dl>
   </div>
 
-  <div class="panel">
-    <div class="section-title">About</div>
-    <div class="info-box">
-      Period <strong>L = b − a</strong>. The series is
-      <span class="formula">S<sub>N</sub>(x) = a₀/2 + Σ[a<sub>n</sub>cos(nωx) + b<sub>n</sub>sin(nωx)]</span>
-      with ω = 2π/L and coefficients computed by numerical integration of f over [a, b].
-      <br><br>
-      <strong>Supported in f(x):</strong><br>
-      <em>Trig:</em> sin, cos, tan, asin, acos, atan, atan2<br>
-      <em>Hyperbolic:</em> sinh, cosh, tanh<br>
-      <em>Exp / log:</em> exp, log, log2, log10<br>
-      <em>Roots:</em> sqrt, cbrt<br>
-      <em>Numeric:</em> abs, sign, floor, ceil, round, min, max, pow<br>
-      <em>Constants:</em> pi, e<br>
-      <em>Operators:</em> + − × / % <strong>^</strong> ( ) &lt; &gt; &lt;= &gt;= == != ?: &amp;&amp; ||
-      <br><br>
-      Indicator functions like <code>(abs(x)&lt;1)?1:0</code> are supported via the ternary <code>?:</code> operator.
-    </div>
+  <div class="plot">
+    <canvas id="plot" tabindex="0" role="img" aria-label="Graph of f(x) and the sum of its first N waves. Arrow keys change N."></canvas>
+    <button type="button" class="reset" id="reset-view-btn">Reset view</button>
   </div>
-</aside>
 
-<main class="canvas-area">
-  <canvas id="plot"></canvas>
-  <div class="topbar">
-    <button class="play-btn" id="play-btn">▶ Animate N</button>
-    <button class="reset-btn" id="reset-view-btn" title="Reset view">
-      <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>
-      Reset View
-    </button>
+  <div class="waves">
+    <button type="button" id="play-btn">▶ Animate N</button>
+    <input type="range" id="n-slider" min="0" max="100" step="1" value="7" aria-label="Number of waves, N">
+    <div class="stepper">
+      <button type="button" data-d="-10" aria-label="10 fewer waves">−10</button>
+      <button type="button" data-d="-1" aria-label="1 fewer wave">−1</button>
+      <input type="number" id="n-number" min="0" step="1" value="7" aria-label="N">
+      <button type="button" data-d="1" aria-label="1 more wave">+1</button>
+      <button type="button" data-d="10" aria-label="10 more waves">+10</button>
+    </div>
+    <label class="max">Slider up to <input type="number" id="n-max" value="100" min="1" step="1"></label>
   </div>
-  <div class="nav-hint">
-    <kbd>drag</kbd> pan &nbsp;·&nbsp; <kbd>scroll</kbd> zoom &nbsp;·&nbsp; <kbd>shift</kbd>+scroll = x only &nbsp;·&nbsp; <kbd>alt/option</kbd>+scroll = y only
-  </div>
-  <div class="stats-overlay" id="stats">
-    <div class="row"><span class="lbl">N</span><span class="val" id="stat-n">10</span></div>
-    <div class="row"><span class="lbl">period L</span><span class="val" id="stat-L">2π</span></div>
-    <div class="row"><span class="lbl">L² error</span><span class="val" id="stat-err">—</span></div>
-    <div class="row"><span class="lbl">max error</span><span class="val" id="stat-max">—</span></div>
-  </div>
-  <div class="coeffs-overlay" id="coeffs"></div>
+
+  <section class="recipe">
+    <div class="recipe-head">
+      <h2>How much of each wave</h2>
+      <span class="key" id="key-sin" style="--c:var(--sin)">sine, bₙ</span>
+      <span class="key" id="key-cos" style="--c:var(--cos)">cosine, aₙ</span>
+      <span id="bar-text"></span>
+    </div>
+    <svg id="bars" tabindex="0" role="slider" aria-label="Wave to show on the graph" aria-valuemin="0"></svg>
+  </section>
 </main>
+
+<aside class="side">
+  <section>
+    <h2>Function f(x)</h2>
+    <input type="text" id="fn-input" value="(x>0)?1:0" autocomplete="off" spellcheck="false" aria-label="f(x)" placeholder="e.g. sin(x) + 0.5*cos(3*x)">
+    <div class="err" id="fn-err" role="alert"></div>
+    <div class="presets">
+      <button type="button" class="preset" data-fn="x" title="x"><svg viewBox="0 0 56 30" aria-hidden="true"><path/></svg>Linear</button>
+      <button type="button" class="preset" data-fn="x*x" title="x²"><svg viewBox="0 0 56 30" aria-hidden="true"><path/></svg>Parabola</button>
+      <button type="button" class="preset" data-fn="x*x*x" title="x³"><svg viewBox="0 0 56 30" aria-hidden="true"><path/></svg>Cubic</button>
+      <button type="button" class="preset" data-fn="abs(x)" title="|x|"><svg viewBox="0 0 56 30" aria-hidden="true"><path/></svg>V-shape</button>
+      <button type="button" class="preset" data-fn="sign(x)" title="sign(x)"><svg viewBox="0 0 56 30" aria-hidden="true"><path/></svg>Sign</button>
+      <button type="button" class="preset" data-fn="(x>0)?1:0" title="H(x)"><svg viewBox="0 0 56 30" aria-hidden="true"><path/></svg>Step</button>
+      <button type="button" class="preset" data-fn="(abs(x)<1)?1:0" title="1|x|&lt;1"><svg viewBox="0 0 56 30" aria-hidden="true"><path/></svg>Indicator</button>
+      <button type="button" class="preset" data-fn="pi/2-abs(x)" title="π/2−|x|"><svg viewBox="0 0 56 30" aria-hidden="true"><path/></svg>Triangle</button>
+      <button type="button" class="preset" data-fn="sin(x)" title="sin(x)"><svg viewBox="0 0 56 30" aria-hidden="true"><path/></svg>Sin</button>
+      <button type="button" class="preset" data-fn="cos(x)" title="cos(x)"><svg viewBox="0 0 56 30" aria-hidden="true"><path/></svg>Cos</button>
+      <button type="button" class="preset" data-fn="exp(x)" title="eˣ"><svg viewBox="0 0 56 30" aria-hidden="true"><path/></svg>Exp</button>
+      <button type="button" class="preset" data-fn="exp(-x*x)" title="e−x²"><svg viewBox="0 0 56 30" aria-hidden="true"><path/></svg>Gaussian</button>
+      <button type="button" class="preset" data-fn="log(abs(x)+1)" title="ln(|x|+1)"><svg viewBox="0 0 56 30" aria-hidden="true"><path/></svg>Log</button>
+      <button type="button" class="preset" data-fn="sqrt(abs(x))" title="√|x|"><svg viewBox="0 0 56 30" aria-hidden="true"><path/></svg>Sqrt</button>
+      <button type="button" class="preset" data-fn="1/(abs(x)+0.1)" title="1/(|x|+0.1)"><svg viewBox="0 0 56 30" aria-hidden="true"><path/></svg>Reciprocal</button>
+      <button type="button" class="preset" data-fn="tanh(x)" title="tanh(x)"><svg viewBox="0 0 56 30" aria-hidden="true"><path/></svg>Tanh</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>One period, from a to b</h2>
+    <div class="interval">
+      <input type="text" id="a-input" value="-pi" aria-label="a"><span>to</span><input type="text" id="b-input" value="pi" aria-label="b">
+    </div>
+    <div class="err" id="ab-err" role="alert"></div>
+    <div class="quick">
+      <button type="button" data-a="-pi" data-b="pi">±π</button>
+      <button type="button" data-a="-1" data-b="1">±1</button>
+      <button type="button" data-a="0" data-b="2*pi">0–2π</button>
+      <button type="button" data-a="-2*pi" data-b="2*pi">±2π</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Show</h2>
+    <label class="check"><input type="checkbox" id="periodic-extension" checked> The shape repeating outside a to b</label>
+    <label class="check"><input type="checkbox" id="show-partials"> Earlier sums, as faint curves</label>
+  </section>
+
+  <section>
+    <h2>The formula</h2>
+    <p class="formula">S<sub>N</sub>(x) = a<sub>0</sub>/2 + Σ [a<sub>n</sub> cos(nωx)<br>+ b<sub>n</sub> sin(nωx)]</p>
+    <p>a₀/2 is the average height of f, and <span class="nb">ω = 2π/(b − a)</span>. Each n is one wave. The bars show its aₙ and bₙ.</p>
+  </section>
+
+  <section>
+    <details id="coeffs"><summary>Table of aₙ and bₙ</summary><div class="table" id="coeff-table" tabindex="0"></div></details>
+    <details><summary>Moving around the graph</summary>
+      <ul><li><span>Move</span>drag</li><li><span>Zoom</span>scroll</li><li><span>Zoom sideways only</span>Shift + scroll</li><li><span>Zoom up and down only</span>Alt + scroll</li><li><span>Change N (click the graph first)</span>← → or Shift + ← →</li></ul>
+    </details>
+    <details><summary>What you can type for f(x)</summary>
+      <ul>
+        <li><span>Trig</span>sin cos tan asin acos atan atan2</li>
+        <li><span>Hyperbolic</span>sinh cosh tanh</li>
+        <li><span>Exponential and log</span>exp log log2 log10</li>
+        <li><span>Roots</span>sqrt cbrt</li>
+        <li><span>Numeric</span>abs sign floor ceil round min max pow</li>
+        <li><span>Constants</span>pi e</li>
+        <li><span>Operators</span>+ - * / % ^ ( ) &lt; &gt; &lt;= &gt;= == != ?: &amp;&amp; ||</li>
+        <li><span>In pieces, with “condition ? value : otherwise”</span>(abs(x)&lt;1)?1:0</li>
+      </ul>
+    </details>
+  </section>
+</aside>
 
 <script>
 /* ────────────────────────────────────────────────────────────────
@@ -445,24 +326,6 @@ function parseScalar(src) {
   return v;
 }
 
-/* ────────────────────────────────────────────────────────────────
- * Fourier coefficients via composite Simpson's rule.
- * For period L = b-a, ω = 2π/L.
- *   a_n = (2/L) ∫_a^b f(x) cos(n ω x) dx
- *   b_n = (2/L) ∫_a^b f(x) sin(n ω x) dx
- * ──────────────────────────────────────────────────────────────── */
-function simpson(g, a, b, M) {
-  // M must be even
-  if (M % 2) M++;
-  const h = (b - a) / M;
-  let s = g(a) + g(b);
-  for (let i = 1; i < M; i++) {
-    const x = a + i * h;
-    s += g(x) * (i % 2 === 0 ? 2 : 4);
-  }
-  return s * h / 3;
-}
-
 function safeEval(fn, x) {
   let v;
   try { v = fn(x); } catch { return 0; }
@@ -470,118 +333,134 @@ function safeEval(fn, x) {
   return v;
 }
 
-function computeFourier(fn, a, b, N) {
-  const L = b - a;
-  const w = 2 * Math.PI / L;
-  // pick number of integration points: more for higher N to resolve oscillation
-  const M = Math.max(400, 40 * (N + 1));
-  // a_0
-  const a0 = (2 / L) * simpson(x => safeEval(fn, x), a, b, M);
-  const an = new Array(N + 1).fill(0);
-  const bn = new Array(N + 1).fill(0);
-  an[0] = a0; bn[0] = 0;
-  for (let n = 1; n <= N; n++) {
-    an[n] = (2 / L) * simpson(x => safeEval(fn, x) * Math.cos(n * w * x), a, b, M);
-    bn[n] = (2 / L) * simpson(x => safeEval(fn, x) * Math.sin(n * w * x), a, b, M);
+/* ────────────────────────────────────────────────────────────────
+ * Jumps. Simpson's rule is only accurate where f is smooth, so f is
+ * cut at its jumps and each piece is integrated by itself. The same
+ * list tells the page where to look for the overshoot.
+ * ──────────────────────────────────────────────────────────────── */
+function findJumps(fn, a, b) {
+  const L = b - a, K = 4000, f = x => safeEval(fn, x), h = L / K;
+  const ys = Array.from({ length: K }, (_, i) => f(a + (i + 0.5) * h));
+  const sorted = ys.slice().sort((p, q) => p - q);
+  const range = sorted[K - 1] - sorted[0], tol = 1e-4 * range;
+  const jumps = [];
+
+  // f has no Fourier series if the area under |f| is infinite, as for 1/x. Near such a point |f| times the distance never shrinks.
+  const infinite = x => {
+    const area = d => d * L * Math.max(Math.abs(f(x - d * L)), Math.abs(f(x + d * L)));
+    return area(1e-7) > 0.5 * area(1e-4);
+  };
+  let peak = a + (ys.reduce((m, y, i) => Math.abs(y) > Math.abs(ys[m]) ? i : m, 0) + 0.5) * h;
+  for (let step = h / 2; step > 1e-12 * L; step /= 2) peak = [peak - step, peak, peak + step].reduce((p, q) => Math.abs(f(q)) > Math.abs(f(p)) ? q : p);
+  let blowsUp = infinite(peak);
+  for (let i = 0; i + 1 < K; i++) {
+    if (Math.abs(ys[i + 1] - ys[i]) <= tol) continue;
+    let lo = a + (i + 0.5) * h, hi = lo + h, flo = ys[i], fhi = ys[i + 1];
+    for (let k = 0; k < 44; k++) {                       // close in on the steepest half
+      const m = (lo + hi) / 2, fm = f(m);
+      if (Math.abs(fm - flo) > Math.abs(fhi - fm)) { hi = m; fhi = fm; } else { lo = m; flo = fm; }
+    }
+    const x = (lo + hi) / 2, wide = f(x + 1e-6 * L) - f(x - 1e-6 * L);
+    blowsUp ||= infinite(x);
+    const left = f(x - 1e-8 * L), right = f(x + 1e-8 * L), d = right - left;
+    // A real jump is the same size at both scales; a steep but continuous part is not.
+    if (Math.abs(d) > tol && Math.abs(wide - d) < 0.02 * Math.abs(d) && !(jumps.length && x - jumps[jumps.length - 1].x < 1e-7 * L))
+      jumps.push({ x, left, right });
   }
-  return { an, bn, L, w };
+  const left = f(b - 1e-8 * L), right = f(a + 1e-8 * L);  // where one period meets the next
+  if (Math.abs(right - left) > tol + 1e-6 * range) jumps.push({ x: b, left, right, wrap: true });
+  return { jumps, blowsUp, range };
 }
 
-function fourierEval(coef, x) {
-  const { an, bn, w } = coef;
-  let s = an[0] / 2;
-  for (let n = 1; n < an.length; n++) {
-    s += an[n] * Math.cos(n * w * x) + bn[n] * Math.sin(n * w * x);
+/* ────────────────────────────────────────────────────────────────
+ * Fourier coefficients. For period L = b-a, ω = 2π/L.
+ *   a_n = (2/L) ∫_a^b f(x) cos(n ω x) dx
+ *   b_n = (2/L) ∫_a^b f(x) sin(n ω x) dx
+ * ──────────────────────────────────────────────────────────────── */
+function computeFourier(fn, a, b, N, jumps) {
+  const L = b - a, w = 2 * Math.PI / L, cuts = [a, ...jumps.filter(j => !j.wrap).map(j => j.x), b];
+  const cx = [], sx = [], wf = [];                       // cos ωx, sin ωx, weight · f(x)
+  for (let p = 0; p + 1 < cuts.length; p++) {
+    const lo = cuts[p], len = cuts[p + 1] - lo;
+    const M = 4 * Math.ceil(Math.max(100, 12 * (N + 1) * len / L)), h = len / M, eps = 1e-8 * L;
+    for (let i = 0; i <= M; i++) {
+      const x = lo + i * h, at = i === 0 ? x + eps : i === M ? x - eps : x;   // one-sided values at a cut
+      cx.push(Math.cos(w * x)); sx.push(Math.sin(w * x));
+      wf.push(safeEval(fn, at) * (h / 3) * (i === 0 || i === M ? 1 : i % 2 ? 4 : 2) * (2 / L));
+    }
   }
-  return s;
+  const an = new Array(N + 1).fill(0), bn = new Array(N + 1).fill(0);
+  const c = new Float64Array(wf.length).fill(1), s = new Float64Array(wf.length);
+  for (let n = 0; n <= N; n++) {
+    let A = 0, B = 0;
+    for (let i = 0; i < wf.length; i++) {
+      A += wf[i] * c[i]; B += wf[i] * s[i];
+      const t = c[i] * cx[i] - s[i] * sx[i]; s[i] = s[i] * cx[i] + c[i] * sx[i]; c[i] = t;   // turn n into n + 1
+    }
+    an[n] = A; bn[n] = n ? B : 0;
+  }
+  const top = Math.max(...an.map(Math.abs), ...bn.map(Math.abs));
+  for (const k of [an, bn]) for (let n = 0; n <= N; n++) if (Math.abs(k[n]) < 1e-9 * top) k[n] = 0;   // rounding dust
+  return { an, bn, L, w };
 }
 
 /* ────────────────────────────────────────────────────────────────
  *  UI + plotting
  * ──────────────────────────────────────────────────────────────── */
-const canvas = document.getElementById('plot');
-const ctx = canvas.getContext('2d');
+const $ = id => document.getElementById(id);
+const canvas = $('plot'), ctx = canvas.getContext('2d'), bars = $('bars');
+const fnInput = $('fn-input'), aInput = $('a-input'), bInput = $('b-input');
+const nSlider = $('n-slider'), nNumber = $('n-number'), nMax = $('n-max');
+const periodicChk = $('periodic-extension'), showPartialsChk = $('show-partials'), playBtn = $('play-btn');
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const COL = Object.fromEntries(['navy', 'line', 'ink', 'text', 'muted', 'target', 'spike', 'spike-text', 'sin', 'cos'].map(k => [k, css('--' + k)]));
 
-const fnInput = document.getElementById('fn-input');
-const fnErr = document.getElementById('fn-err');
-const aInput = document.getElementById('a-input');
-const bInput = document.getElementById('b-input');
-const abErr = document.getElementById('ab-err');
-const nSlider = document.getElementById('n-slider');
-const nNumber = document.getElementById('n-number');
-const nMax = document.getElementById('n-max');
-const nDisplay = document.getElementById('n-display');
-const periodicChk = document.getElementById('periodic-extension');
-const showCoeffsChk = document.getElementById('show-coeffs');
-const showPartialsChk = document.getElementById('show-partials');
-const playBtn = document.getElementById('play-btn');
-const resetViewBtn = document.getElementById('reset-view-btn');
-const coeffsBox = document.getElementById('coeffs');
+const PAD_L = 46, PAD_R = 8, PAD_T = 18, PAD_B = 26;
+const STEP = '(x>0)?1:0', TRIANGLE = 'pi/2-abs(x)';
 
-const statN = document.getElementById('stat-n');
-const statL = document.getElementById('stat-L');
-const statErr = document.getElementById('stat-err');
-const statMax = document.getElementById('stat-max');
-
-const PAD_L = 56, PAD_R = 30, PAD_T = 30, PAD_B = 50;
-
-let state = {
-  fn: x => x,
-  a: -Math.PI,
-  b: Math.PI,
-  N: 10,
+const state = {
+  fn: null, a: -Math.PI, b: Math.PI, N: 7,
+  shape: null,       // {jumps, blowsUp, range}
   coef: null,
   view: null,        // {xLo, xHi, yLo, yHi}
   samples: null,     // {xs, fy, sy, partials}
+  over: null,        // the overshoot beside the main jump: {x, y, base, pct}
+  wave: 0,           // the wave picked in the bars, 0 for none
 };
-
-let playing = false;
-let playTimer = null;
 
 function fmt(v, p = 4) {
   if (!isFinite(v)) return '∞';
   if (Math.abs(v) < 1e-10) return '0';
-  return Number(v.toFixed(p)).toString();
+  return Number(v.toFixed(p)).toString().replace('-', '−');
 }
 
-function recompileFn() {
+function readFn() {
   try {
     state.fn = compileFn(fnInput.value);
-    fnInput.classList.remove('invalid');
-    fnErr.textContent = '';
+    fnInput.classList.remove('invalid'); $('fn-err').textContent = '';
     return true;
   } catch (e) {
-    fnInput.classList.add('invalid');
-    fnErr.textContent = 'function error: ' + e.message;
+    fnInput.classList.add('invalid'); $('fn-err').textContent = 'Can’t read f(x): ' + (e instanceof SyntaxError ? 'check the brackets and operators' : e.message);
     return false;
   }
 }
 
-function recomputeBounds() {
+function readBounds() {
+  let msg = '';
   try {
-    const a = parseScalar(aInput.value);
-    const b = parseScalar(bInput.value);
-    if (b <= a) throw new Error('require b > a');
+    const a = parseScalar(aInput.value), b = parseScalar(bInput.value);
+    if (b <= a) throw new Error('b must be larger than a');
     state.a = a; state.b = b;
-    aInput.classList.remove('invalid');
-    bInput.classList.remove('invalid');
-    abErr.textContent = '';
-    return true;
-  } catch (e) {
-    aInput.classList.add('invalid');
-    bInput.classList.add('invalid');
-    abErr.textContent = 'bounds error: ' + e.message;
-    return false;
-  }
+  } catch (e) { msg = 'Can’t use this period: ' + e.message; }
+  for (const el of [aInput, bInput]) el.classList.toggle('invalid', !!msg);
+  $('ab-err').textContent = msg;
+  return !msg;
 }
 
-function fourierEvalUpTo(coef, x, N) {
-  const { an, bn, w } = coef;
+function sumUpTo(x, N) {
+  const { an, bn, w } = state.coef;
   let s = an[0] / 2;
-  const lim = Math.min(N, an.length - 1);
-  for (let n = 1; n <= lim; n++) {
-    s += an[n] * Math.cos(n * w * x) + bn[n] * Math.sin(n * w * x);
-  }
+  for (let n = Math.min(N, an.length - 1); n >= 1; n--) s += an[n] * Math.cos(n * w * x) + bn[n] * Math.sin(n * w * x);
   return s;
 }
 
@@ -589,297 +468,252 @@ function evalF(x) {
   const L = state.b - state.a;
   if (x >= state.a && x <= state.b) return safeEval(state.fn, x);
   if (!periodicChk.checked) return NaN;     // hide outside if no periodic extension
-  const xf = ((x - state.a) % L + L) % L + state.a;
-  return safeEval(state.fn, xf);
+  return safeEval(state.fn, ((x - state.a) % L + L) % L + state.a);
 }
 
+/* Coefficients are worked out in blocks of 64, so stepping N one by one stays quick. */
 function ensureCoef() {
-  const need = Math.max(state.N, 1);
-  if (!state.coef || state.coef.an.length - 1 < need) {
-    state.coef = computeFourier(state.fn, state.a, state.b, need);
+  if (!state.coef || state.coef.an.length - 1 < state.N)
+    state.coef = computeFourier(state.fn, state.a, state.b, 64 * Math.max(1, Math.ceil(state.N / 64)), state.shape.jumps);
+}
+
+/* The overshoot: how far the sum rises above f just beside a jump, on the high side. */
+function findOvershoot() {
+  const { a, b, N } = state, L = b - a, all = state.shape.jumps, mid = (a + b) / 2;
+  if (!all.length || !N || state.shape.blowsUp) return null;
+  const size = j => Math.abs(j.right - j.left), big = Math.max(...all.map(size));
+  const j = all.filter(k => size(k) > 0.999 * big).sort((p, q) => Math.abs(p.x - mid) - Math.abs(q.x - mid))[0];
+  const dir = j.right > j.left ? 1 : -1, from = j.wrap && dir > 0 ? a : j.x;
+  const gap = Math.min(L, ...all.filter(k => k !== j).map(k => ((k.x - j.x) * dir % L + L) % L));
+  const reach = Math.min(L / (N + 1), gap / 2);
+  let best = null;
+  for (let i = 1; i <= 400; i++) {
+    const x = from + dir * reach * i / 400, base = evalF(x), y = sumUpTo(x, N);
+    if (!best || y - base > best.y - best.base) best = { x, y, base };
   }
+  best.pct = 100 * (best.y - best.base) / size(j);
+  return best.pct > 0.5 ? best : null;
 }
 
 /* Resample f(x) and S_N(x) over the current view (with margin). */
 function resample() {
   if (!state.view) return;
-  const v = state.view;
-  const W = canvas.clientWidth;
-  const Npts = Math.max(1200, Math.min(3000, Math.floor(W * 1.8)));
-  const margin = (v.xHi - v.xLo) * 0.15;     // small buffer for smooth scrolling
-  const xLo = v.xLo - margin, xHi = v.xHi + margin;
-  const xs = new Float64Array(Npts);
-  const fy = new Float64Array(Npts);
-  const sy = new Float64Array(Npts);
-  for (let i = 0; i < Npts; i++) {
-    const x = xLo + (xHi - xLo) * (i / (Npts - 1));
-    xs[i] = x;
-    fy[i] = evalF(x);
-    sy[i] = fourierEvalUpTo(state.coef, x, state.N);
+  const v = state.view, Npts = Math.max(1200, Math.min(3000, Math.floor(canvas.clientWidth * 1.8)));
+  const margin = (v.xHi - v.xLo) * 0.15, xLo = v.xLo - margin, xHi = v.xHi + margin;
+  const xs = Float64Array.from({ length: Npts }, (_, i) => xLo + (xHi - xLo) * i / (Npts - 1));
+  const partials = [];
+  if (showPartialsChk.checked) {
+    const stride = Math.max(1, Math.floor(state.N / 8));
+    for (let k = stride; k < state.N; k += stride) partials.push(xs.map(x => sumUpTo(x, k)));
   }
-  let partials = null;
-  if (showPartialsChk.checked && state.N > 0) {
-    partials = [];
-    const targetCount = Math.min(state.N, 8);
-    const stride = Math.max(1, Math.floor(state.N / targetCount));
-    for (let k = stride; k <= state.N; k += stride) {
-      const yp = new Float64Array(Npts);
-      for (let i = 0; i < Npts; i++) yp[i] = fourierEvalUpTo(state.coef, xs[i], k);
-      partials.push({ ys: yp, k });
-    }
-  }
-  state.samples = { xs, fy, sy, partials };
+  state.samples = { xs, fy: xs.map(evalF), sy: xs.map(x => sumUpTo(x, state.N)), partials };
 }
 
-/* Auto-fit view to natural domain + observed y-range. */
+/* Fit one period (plus half a period each side) and the full height of f, the first wave and the sum. */
 function autoFitView() {
   ensureCoef();
-  const L = state.b - state.a;
-  const showPeriodic = periodicChk.checked;
-  const xLo = showPeriodic ? state.a - L : state.a;
-  const xHi = showPeriodic ? state.b + L : state.b;
-
-  // probe y-range using both f and S_N
-  const probeN = 800;
-  let yMin = Infinity, yMax = -Infinity;
-  for (let i = 0; i < probeN; i++) {
-    const x = xLo + (xHi - xLo) * (i / (probeN - 1));
-    const yf = evalF(x);
-    const ys = fourierEvalUpTo(state.coef, x, state.N);
-    if (isFinite(yf)) { if (yf < yMin) yMin = yf; if (yf > yMax) yMax = yf; }
-    if (isFinite(ys)) { if (ys < yMin) yMin = ys; if (ys > yMax) yMax = ys; }
+  const side = periodicChk.checked ? (state.b - state.a) / 2 : 0, xLo = state.a - side, xHi = state.b + side;
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < 800; i++) {
+    const x = xLo + (xHi - xLo) * i / 799;
+    for (const y of [evalF(x), sumUpTo(x, 1), sumUpTo(x, state.N)]) if (isFinite(y)) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
   }
-  if (!isFinite(yMin) || !isFinite(yMax) || yMin === yMax) { yMin = -1; yMax = 1; }
-  const pad = (yMax - yMin) * 0.15 + 1e-9;
-  state.view = { xLo, xHi, yLo: yMin - pad, yHi: yMax + pad };
-  resample();
+  if (!isFinite(lo) || hi - lo < 1e-12) { const c = isFinite(lo) ? lo : 0; lo = c - 1; hi = c + 1; }
+  const pad = (hi - lo) * 0.1;
+  state.view = { xLo, xHi, yLo: lo - pad, yHi: hi + pad };
 }
 
-/* Recompute coefficients (e.g. after fn or [a,b] changed) and refit. */
-function rebuildAndFit() {
-  state.N = +nNumber.value | 0;
-  state.coef = computeFourier(state.fn, state.a, state.b, Math.max(state.N, 1));
+/* f or the period changed. */
+function rebuild() {
+  state.shape = findJumps(state.fn, state.a, state.b);
+  state.coef = null; state.wave = 0;
   autoFitView();
-  updateOverlays();
-  draw();
+  refresh();
 }
 
-/* N changed: reuse cached coefficients (recomputing if needed) and resample within current view. */
-function nChanged(n) {
-  state.N = (n != null) ? (n | 0) : (+nNumber.value | 0);
+/* N or an option changed: same view, new sum. */
+function refresh() {
   ensureCoef();
-  if (!state.view) autoFitView(); else resample();
-  updateOverlays();
+  state.over = findOvershoot();
+  resample();
+  updateReadouts();
+  drawBars();
   draw();
 }
 
-function updateOverlays() {
-  statN.textContent = state.N;
-  const L = state.b - state.a;
-  const Lpi = L / Math.PI;
-  const Lstr = (Math.abs(Lpi - Math.round(Lpi)) < 1e-3 && Math.abs(Lpi) > 0.5)
-    ? `${Math.round(Lpi)}π` : fmt(L, 3);
-  statL.textContent = Lstr;
+function updateReadouts() {
+  const { a, b, N, over } = state, L = b - a, Lpi = L / Math.PI;
+  $('n-display').textContent = 'N = ' + N;
+  $('stat-L').textContent = Math.abs(Lpi - Math.round(Lpi)) < 1e-3 && Lpi > 0.5 ? `${Math.round(Lpi) === 1 ? '' : Math.round(Lpi)}π` : fmt(L, 3);
 
-  // probe error inside [a,b] independent of viewport sampling
-  const M = 800;
-  let err2 = 0, errMax = 0;
-  for (let i = 0; i < M; i++) {
-    const x = state.a + (state.b - state.a) * (i / (M - 1));
-    const fv = safeEval(state.fn, x);
-    const sv = fourierEvalUpTo(state.coef, x, state.N);
-    const d = fv - sv;
-    err2 += d * d;
-    if (Math.abs(d) > errMax) errMax = Math.abs(d);
+  let sq = 0, worst = 0, at = a;
+  for (let i = 0; i < 800; i++) {
+    const x = a + L * i / 799, d = Math.abs(safeEval(state.fn, x) - sumUpTo(x, N));
+    sq += d * d;
+    if (d > worst) { worst = d; at = x; }
   }
-  err2 = Math.sqrt(err2 / M);
-  statErr.textContent = fmt(err2, 4);
-  statMax.textContent = fmt(errMax, 4);
+  const nearJump = state.shape.jumps.some(j => { const d = Math.abs(at - j.x) % L; return Math.min(d, L - d) < L / (2 * N + 2); });
+  $('stat-err').textContent = fmt(Math.sqrt(sq / 800), 3);
+  $('stat-max').innerHTML = fmt(worst, 3) + (N && nearJump ? ' <small>on the jump</small>' : '');
+  $('stat-over').innerHTML = over ? over.pct.toFixed(1) + '% <small>of the jump</small>' : 'none';
 
-  if (showCoeffsChk.checked) {
-    coeffsBox.style.display = 'block';
-    const c = state.coef;
-    let html = `<div class="ch">Coefficients (N=${state.N})</div><table>`;
-    html += `<tr><td class="idx">n=0</td><td class="coef-name">a₀/2</td><td class="coef-val">${fmt(c.an[0]/2,5)}</td></tr>`;
-    const lim = Math.min(state.N, c.an.length - 1);
-    for (let n = 1; n <= lim; n++) {
-      html += `<tr><td class="idx">n=${n}</td><td class="coef-name">aₙ</td><td class="coef-val">${fmt(c.an[n],5)}</td><td class="coef-name">bₙ</td><td class="coef-val">${fmt(c.bn[n],5)}</td></tr>`;
-    }
-    html += '</table>';
-    coeffsBox.innerHTML = html;
-  } else {
-    coeffsBox.style.display = 'none';
-  }
+  const note = noteFor(goal ?? N, worst);
+  if ($('note').innerHTML !== note) $('note').innerHTML = note;
+  const onPi = Math.abs(a + Math.PI) < 1e-9 && Math.abs(b - Math.PI) < 1e-9;
+  document.querySelectorAll('.try button').forEach(el => el.setAttribute('aria-pressed', onPi && el.dataset.fn === fnInput.value && +el.dataset.n === (goal ?? N)));
+  document.querySelectorAll('.preset').forEach(el => el.setAttribute('aria-pressed', el.dataset.fn === fnInput.value));
+  document.querySelectorAll('.quick button').forEach(el => el.setAttribute('aria-pressed', el.dataset.a === aInput.value && el.dataset.b === bInput.value));
+  nSlider.style.setProperty('--p', 100 * Math.min(1, N / nSlider.max) + '%');
+  if ($('coeffs').open) fillTable();
 }
+
+/* What to notice. The step gets its own story; any other function gets the rule that fits it. */
+function noteFor(N, worst) {
+  const { jumps, blowsUp, range } = state.shape, f = fnInput.value;
+  if (blowsUp) return '<b>This function shoots off to infinity.</b> The area under it is infinite, so it has no Fourier series. Ignore the sum here.';
+  if (!N) return '<b>No waves yet.</b> The sum is only the average height of f(x). Add a wave.';
+  if (f === STEP && jumps.length === 2) {
+    if (N < 3) return '<b>One wave.</b> A single sine wave goes up and down with the step, but it has the wrong shape. Add more.';
+    if (N < 15) return '<b>More waves.</b> The jump gets steeper and the flat parts get flatter. But the sum still shoots past the top beside the jump. Will even more waves fix that?';
+    return '<b>No, the overshoot stays.</b> It gets thinner and moves closer to the jump, but it stays about 9% of the jump high. This is called the Gibbs phenomenon.';
+  }
+  if (goal == null && worst < 1e-6 * (range || 1)) return '<b>Exact match.</b> The sum already agrees with f(x) to about six digits, so more waves change nothing you could see.';
+  if (f === TRIANGLE && !jumps.length) return '<b>No jump, no overshoot.</b> A triangle wave has corners but never jumps, so a few waves already follow it closely.';
+  if (!jumps.length) return '<b>No jump, no overshoot.</b> As you add waves, the sum closes in on f(x). Corners and steep parts take the most waves.';
+  const where = jumps.length > 1 ? jumps.length + ' times in each period' : jumps[0].wrap ? 'where one period meets the next' : 'at x = ' + fmt(jumps[0].x, 2);
+  return `<b>This function jumps</b> ${where}. The sum overshoots beside a jump, and the overshoot settles at about 9% of the jump, however many waves you add.`;
+}
+
+function fillTable() {
+  const { an, bn } = state.coef, five = v => v ? v.toFixed(5).replace('-', '−') : '0';
+  let rows = `<tr><td>0</td><td>${five(an[0])}</td><td></td></tr>`;
+  for (let n = 1; n <= state.N; n++) rows += `<tr><td>${n}</td><td>${five(an[n])}</td><td>${five(bn[n])}</td></tr>`;
+  $('coeff-table').innerHTML = `<table><thead><tr><th>n</th><th>aₙ</th><th>bₙ</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+$('coeffs').addEventListener('toggle', () => { if ($('coeffs').open) fillTable(); });
+
+/* ──── The bars: one slot per wave ──── */
+let slot = 30, shown = 0;
+function drawBars() {
+  const W = bars.clientWidth, H = bars.clientHeight, { an, bn } = state.coef, N = state.N;
+  shown = Math.min(N, Math.floor(W / 8));
+  slot = Math.min(30, W / Math.max(1, shown));
+  if (state.wave > shown) state.wave = 0;
+  const part = k => k.slice(1, shown + 1), vals = [...part(an), ...part(bn), 0];
+  const hasCos = part(an).some(Boolean), hasSin = part(bn).some(Boolean), two = hasCos && hasSin;
+  const hi = Math.max(...vals), lo = Math.min(...vals), top = 3, bottom = H - 19, k = (bottom - top) / (hi - lo || 1), y0 = top + hi * k;
+  const w = Math.max(1.5, Math.min(14, (slot - 3) / (two ? 2 : 1) - (two ? 1 : 0)));
+  const bar = (x, v, col) => {
+    const h = v * k, r = Math.min(3, w / 2, Math.abs(h)), s = Math.sign(h);
+    return v ? `<path fill="${col}" d="M${x},${y0}V${y0 - h + s * r}Q${x},${y0 - h} ${x + r},${y0 - h}H${x + w - r}Q${x + w},${y0 - h} ${x + w},${y0 - h + s * r}V${y0}Z"/>` : '';
+  };
+  const every = slot >= 24 ? 1 : slot >= 12 ? 5 : 10;
+  let out = state.wave ? `<rect x="${(state.wave - 1) * slot}" y="0" width="${slot}" height="${H}" rx="4" fill="${COL.line}"/>` : '';
+  out += `<path d="M0,${y0}H${W}" stroke="${COL.line}"/>`;
+  for (let n = 1; n <= shown; n++) {
+    const c = (n - 0.5) * slot;
+    out += two ? bar(c - w - 1, bn[n], COL.sin) + bar(c + 1, an[n], COL.cos) : bar(c - w / 2, bn[n], COL.sin) + bar(c - w / 2, an[n], COL.cos);
+    if (!an[n] && !bn[n]) out += `<circle cx="${c}" cy="${y0}" r="2" fill="${COL.muted}"/>`;
+    if (n % every === 0 || (n === 1 && every > 1)) out += `<text x="${c}" y="${H - 4}">${n}</text>`;
+  }
+  bars.innerHTML = out;
+  $('key-sin').style.display = hasSin ? 'inline-flex' : 'none';
+  $('key-cos').style.display = hasCos ? 'inline-flex' : 'none';
+
+  const n = state.wave, m = n * state.coef.w, arg = Math.abs(m - 1) < 1e-9 ? 'x' : fmt(m, 2) + 'x', terms = [];
+  if (n && bn[n]) terms.push([bn[n], `sin(${arg})`]);
+  if (n && an[n]) terms.push([an[n], `cos(${arg})`]);
+  const sum = terms.map(([v, t], i) => (i ? (v < 0 ? ' − ' : ' + ') + fmt(Math.abs(v), 3) : fmt(v, 3)) + ' ' + t).join('');
+  $('bar-text').innerHTML = n ? (sum ? `Wave ${n}: <b>${sum}</b>` : `Wave ${n}: <b>0</b>, not needed for this shape`)
+    : !N ? '' : (shown < N ? `First ${shown} of ${N}. ` : '') + 'Point at a bar to see its wave on the graph.';
+  bars.setAttribute('aria-valuemax', shown);
+  bars.setAttribute('aria-valuenow', n);
+  bars.setAttribute('aria-valuetext', n ? $('bar-text').textContent : 'none');
+}
+function pickWave(n) {
+  n = Math.max(0, Math.min(shown, n));
+  if (n !== state.wave) { state.wave = n; drawBars(); draw(); }
+}
+const waveAt = e => { const n = Math.floor((e.clientX - bars.getBoundingClientRect().left) / slot) + 1; return n <= shown ? n : 0; };
+bars.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') pickWave(waveAt(e)); });
+bars.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') pickWave(0); });
+bars.addEventListener('click', e => { if (e.pointerType !== 'mouse') pickWave(waveAt(e) === state.wave ? 0 : waveAt(e)); });
+bars.addEventListener('blur', () => pickWave(0));
+bars.addEventListener('keydown', e => {
+  const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, Escape: -Infinity }[e.key];
+  if (d) { e.preventDefault(); pickWave(state.wave + d); }
+});
 
 /* ──── Plot ──── */
 function draw() {
   if (!state.samples || !state.view) return;
-  const dpr = window.devicePixelRatio || 1;
-  const W = canvas.clientWidth, H = canvas.clientHeight;
-  if (canvas.width !== W * dpr || canvas.height !== H * dpr) {
-    canvas.width = W * dpr; canvas.height = H * dpr;
-  }
+  const dpr = window.devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight;
+  const cw = Math.round(W * dpr), ch = Math.round(H * dpr);
+  if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
 
-  const v = state.view;
-  const xLo = v.xLo, xHi = v.xHi, yMin = v.yLo, yMax = v.yHi;
-  const padL = PAD_L, padR = PAD_R, padT = PAD_T, padB = PAD_B;
-  const plotW = W - padL - padR;
-  const plotH = H - padT - padB;
-  const X = x => padL + ((x - xLo) / (xHi - xLo)) * plotW;
-  const Y = y => padT + (1 - (y - yMin) / (yMax - yMin)) * plotH;
+  const { xLo, xHi, yLo, yHi } = state.view, plotW = W - PAD_L - PAD_R, plotH = H - PAD_T - PAD_B;
+  const X = x => PAD_L + (x - xLo) / (xHi - xLo) * plotW, Y = y => PAD_T + (1 - (y - yLo) / (yHi - yLo)) * plotH;
+  const right = PAD_L + plotW, floor = PAD_T + plotH, inX = x => x >= PAD_L - 1 && x <= right + 1;
+  const seg = (x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
+  const curve = ys => { ctx.beginPath(); drawPolyline(state.samples.xs, ys, X, Y, PAD_T, plotH); ctx.stroke(); };
 
-  // background panel
-  ctx.fillStyle = 'rgba(255,255,255,0.015)';
-  ctx.fillRect(padL, padT, plotW, plotH);
-
-  // soft tint for the [a,b] band so the focus is obvious
-  const aPx = Math.max(X(state.a), padL);
-  const bPx = Math.min(X(state.b), padL + plotW);
-  if (bPx > aPx) {
-    ctx.fillStyle = 'rgba(108,138,255,0.05)';
-    ctx.fillRect(aPx, padT, bPx - aPx, plotH);
-  }
-
-  // gridlines
-  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
-  ctx.lineWidth = 1;
-  const xTicks = niceXTicks(xLo, xHi);
-  ctx.font = '11px JetBrains Mono';
-  ctx.fillStyle = '#666';
+  // grid and numbers
+  ctx.font = '12px "JetBrains Mono", monospace'; ctx.lineWidth = 1; ctx.fillStyle = COL.muted;
   ctx.textAlign = 'center';
-  for (const t of xTicks) {
+  for (const t of niceXTicks(xLo, xHi)) {
     const x = X(t.v);
-    if (x < padL - 1 || x > padL + plotW + 1) continue;
-    ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH); ctx.stroke();
-    ctx.fillText(t.label, x, padT + plotH + 16);
+    if (!inX(x)) continue;
+    ctx.strokeStyle = Math.abs(t.v) < 1e-12 ? '#3d5c92' : '#17325f';
+    seg(x, PAD_T, x, floor);
+    if (x < right - 90) ctx.fillText(t.label.replace('-', '−'), x, floor + 18);   // the Reset button sits at the right end
   }
-  const yTicks = niceLinearTicks(yMin, yMax, 6);
   ctx.textAlign = 'right';
-  for (const tv of yTicks) {
-    const y = Y(tv);
-    if (y < padT - 1 || y > padT + plotH + 1) continue;
-    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
-    ctx.fillText(fmt(tv, 3), padL - 8, y + 4);
+  for (const t of niceLinearTicks(yLo, yHi, 6)) {
+    ctx.strokeStyle = Math.abs(t) < 1e-12 ? '#3d5c92' : '#17325f';
+    seg(PAD_L, Y(t), right, Y(t));
+    ctx.fillText(fmt(t, 3), PAD_L - 8, Y(t) + 4);
   }
 
-  // axes
-  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
-  ctx.lineWidth = 1;
-  if (xLo < 0 && xHi > 0) {
-    const x0 = X(0);
-    ctx.beginPath(); ctx.moveTo(x0, padT); ctx.lineTo(x0, padT + plotH); ctx.stroke();
-  }
-  if (yMin < 0 && yMax > 0) {
-    const y0 = Y(0);
-    ctx.beginPath(); ctx.moveTo(padL, y0); ctx.lineTo(padL + plotW, y0); ctx.stroke();
-  }
-
-  // period markers (a, b)
-  ctx.strokeStyle = 'rgba(108,138,255,0.55)';
-  ctx.setLineDash([4, 4]);
-  ctx.lineWidth = 1;
-  for (const xv of [state.a, state.b]) {
-    const x = X(xv);
-    if (x >= padL - 1 && x <= padL + plotW + 1) {
-      ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH); ctx.stroke();
-    }
-  }
+  // the ends of the period
+  ctx.strokeStyle = COL.target; ctx.setLineDash([2, 5]); ctx.textAlign = 'center';
+  for (const [v, name] of [[state.a, 'a'], [state.b, 'b']]) if (inX(X(v))) { seg(X(v), PAD_T, X(v), floor); ctx.fillText(name, X(v), 12); }
   ctx.setLineDash([]);
-  ctx.fillStyle = 'rgba(108,138,255,0.85)';
-  ctx.textAlign = 'left';
-  if (X(state.a) >= padL && X(state.a) <= padL + plotW) ctx.fillText('a', X(state.a) + 4, padT + 12);
-  if (X(state.b) >= padL && X(state.b) <= padL + plotW) ctx.fillText('b', X(state.b) + 4, padT + 12);
 
-  // ── Curves: outside [a,b] is drawn faint, inside is bright ──
   ctx.save();
-  ctx.beginPath();
-  ctx.rect(padL, padT, plotW, plotH);
-  ctx.clip();
-
+  ctx.beginPath(); ctx.rect(PAD_L, PAD_T, plotW, plotH); ctx.clip();
+  ctx.lineJoin = 'round';
   const { xs, fy, sy, partials } = state.samples;
-
-  // Pass 1: faint everywhere (will be covered inside [a,b] in pass 2)
-  // Partials (faint everywhere)
-  if (partials) {
-    for (let p = 0; p < partials.length; p++) {
-      ctx.globalAlpha = 0.04 + 0.05 * (p / partials.length);
-      ctx.strokeStyle = '#6c8aff';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      drawPolyline(xs, partials[p].ys, X, Y, padT, plotH);
-      ctx.stroke();
+  const curves = dim => {
+    ctx.lineWidth = 1.2; ctx.strokeStyle = COL.ink;
+    partials.forEach((ys, i) => { ctx.globalAlpha = dim * (0.15 + 0.25 * i / partials.length); curve(ys); });
+    ctx.globalAlpha = dim; ctx.strokeStyle = COL.target; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); curve(fy); ctx.setLineDash([]);
+    ctx.globalAlpha = dim * (state.wave ? 0.35 : 1); ctx.strokeStyle = COL.ink; ctx.lineWidth = W < 600 ? 2 : 3; curve(sy);
+    if (state.wave) {
+      const n = state.wave, A = state.coef.an[n], B = state.coef.bn[n], w = n * state.coef.w;
+      ctx.globalAlpha = dim; ctx.strokeStyle = Math.abs(A) > Math.abs(B) ? COL.cos : COL.sin;
+      curve(xs.map(x => A * Math.cos(w * x) + B * Math.sin(w * x)));
     }
-  }
-  // f(x) faint
-  ctx.globalAlpha = 0.20;
-  ctx.strokeStyle = '#f0a060';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  drawPolyline(xs, fy, X, Y, padT, plotH);
-  ctx.stroke();
-  // S_N faint
-  ctx.globalAlpha = 0.22;
-  ctx.strokeStyle = '#6c8aff';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  drawPolyline(xs, sy, X, Y, padT, plotH);
-  ctx.stroke();
-  ctx.globalAlpha = 1;
-
-  // Pass 2: bright, clipped to the visible portion of [a,b]
-  const aClip = Math.max(X(state.a), padL);
-  const bClip = Math.min(X(state.b), padL + plotW);
-  if (bClip > aClip) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(aClip, padT, bClip - aClip, plotH);
-    ctx.clip();
-
-    if (partials) {
-      for (let p = 0; p < partials.length; p++) {
-        ctx.globalAlpha = 0.10 + 0.18 * (p / partials.length);
-        ctx.strokeStyle = '#6c8aff';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        drawPolyline(xs, partials[p].ys, X, Y, padT, plotH);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-    }
-
-    ctx.strokeStyle = '#f0a060';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    drawPolyline(xs, fy, X, Y, padT, plotH);
-    ctx.stroke();
-
-    ctx.shadowColor = 'rgba(108,138,255,0.4)';
-    ctx.shadowBlur = 6;
-    ctx.strokeStyle = '#6c8aff';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    drawPolyline(xs, sy, X, Y, padT, plotH);
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-
-    ctx.restore();
-  }
-
-  ctx.restore(); // outer clip
-
-  // axis labels
-  ctx.fillStyle = '#888';
-  ctx.font = '11px JetBrains Mono';
-  ctx.textAlign = 'center';
-  ctx.fillText('x', padL + plotW / 2, H - 14);
-  ctx.save();
-  ctx.translate(16, padT + plotH / 2);
-  ctx.rotate(-Math.PI / 2);
-  ctx.fillText('y', 0, 0);
+    ctx.globalAlpha = 1;
+  };
+  // faint everywhere, then bright inside [a, b]
+  const aPx = Math.max(X(state.a), PAD_L), bPx = Math.min(X(state.b), right);
+  ctx.save(); ctx.beginPath(); ctx.rect(PAD_L, PAD_T, Math.max(0, aPx - PAD_L), plotH); ctx.rect(bPx, PAD_T, Math.max(0, right - bPx), plotH); ctx.clip(); curves(0.28); ctx.restore();
+  if (bPx > aPx) { ctx.save(); ctx.beginPath(); ctx.rect(aPx, PAD_T, bPx - aPx, plotH); ctx.clip(); curves(1); ctx.restore(); }
   ctx.restore();
+
+  // the overshoot
+  const o = state.over;
+  if (o && !state.wave && inX(X(o.x)) && Y(o.y) > PAD_T && Y(o.y) < floor) {
+    const x = X(o.x), y = Y(o.y);
+    ctx.strokeStyle = COL.spike; ctx.lineWidth = 2; seg(x, Y(o.base), x, y);
+    ctx.beginPath(); ctx.arc(x, y, 6.5, 0, 7); ctx.fillStyle = COL.spike; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = COL.navy; ctx.stroke();
+    ctx.font = '500 14px "JetBrains Mono", monospace'; ctx.fillStyle = COL['spike-text'];
+    const label = `overshoot ${o.pct.toFixed(1)}%`, room = x + 14 + ctx.measureText(label).width < right;
+    ctx.textAlign = room ? 'left' : 'right';
+    ctx.fillText(label, x + (room ? 14 : -14), y - 6);
+  }
 }
 
 function drawPolyline(xs, ys, X, Y, top, plotH) {
@@ -940,15 +774,15 @@ function piLabel(k, step) {
     // num = k/4
     const sign = num < 0 ? '−' : '';
     const ak = Math.abs(k);
-    if (ak % 4 === 0) return `${sign}${ak/4}π`;
-    if (ak % 2 === 0) return `${sign}${ak/2}π/2`;
-    return `${sign}${ak}π/4`;
+    if (ak % 4 === 0) return `${sign}${ak === 4 ? '' : ak/4}π`;
+    if (ak % 2 === 0) return `${sign}${ak === 2 ? '' : ak/2}π/2`;
+    return `${sign}${ak === 1 ? '' : ak}π/4`;
   }
   if (Math.abs(step - 0.5) < 1e-9) {
     const sign = num < 0 ? '−' : '';
     const ak = Math.abs(k);
-    if (ak % 2 === 0) return `${sign}${ak/2}π`;
-    return `${sign}${ak}π/2`;
+    if (ak % 2 === 0) return `${sign}${ak === 2 ? '' : ak/2}π`;
+    return `${sign}${ak === 1 ? '' : ak}π/2`;
   }
   return fmt(num * Math.PI, 3);
 }
@@ -1064,151 +898,93 @@ canvas.addEventListener('wheel', e => {
 }, { passive: false });
 
 /* ──── Input wiring ──── */
-function pauseAnimateIfPlaying() {
-  if (playing) {
-    playing = false;
-    clearInterval(playTimer);
-    playBtn.classList.remove('playing');
-    playBtn.innerHTML = '▶ Animate N';
-  }
+let timer = 0, playing = false, goal = null;   // goal: the N a "Try this" button is heading for
+
+function stop() {
+  clearInterval(timer);
+  playing = false; goal = null;
+  playBtn.textContent = '▶ Animate N';
 }
 
+function setN(value) {
+  const n = Math.max(0, value | 0);
+  if (n > +nSlider.max) setSliderMax(Math.max(n + 50, Math.ceil(nSlider.max * 1.5)));   // grow the slider to fit
+  if (document.activeElement !== nNumber || playing || goal != null) nNumber.value = n;
+  nSlider.value = n;
+  state.N = n;
+}
 function setSliderMax(m) {
-  if (m < 1) m = 1;
+  m = Math.max(1, m | 0);
   nSlider.max = m;
   if (document.activeElement !== nMax) nMax.value = m;
-  if (+nSlider.value > m) nSlider.value = m;
 }
+function userN(n) { stop(); setN(n); refresh(); }
 
-function syncN(value, fromSlider) {
-  let n = value | 0;
-  if (n < 0) n = 0;
-  // grow slider max if user goes higher
-  let smax = +nSlider.max;
-  if (n > smax) {
-    smax = Math.max(n + 50, Math.ceil(smax * 1.5));
-    setSliderMax(smax);
-  }
-  // Always sync BOTH controls — but don't disrupt the one the user is actively typing in.
-  const active = document.activeElement;
-  if (active !== nNumber) nNumber.value = n;
-  if (active !== nSlider) nSlider.value = n;
-  nDisplay.textContent = n;
-  nChanged(n);
-}
-
-nSlider.addEventListener('input', e => { pauseAnimateIfPlaying(); syncN(+e.target.value, true); });
-nNumber.addEventListener('input', e => { pauseAnimateIfPlaying(); syncN(+e.target.value, false); });
-nNumber.addEventListener('change', e => syncN(+e.target.value, false));
-
-nMax.addEventListener('input', () => {
-  const m = Math.max(1, +nMax.value | 0);
-  nSlider.max = m;
-  if (+nSlider.value > m) nSlider.value = m;
-});
-nMax.addEventListener('change', () => {
-  let m = Math.max(1, +nMax.value | 0);
-  nMax.value = m;
-  nSlider.max = m;
-  if (+nSlider.value > m) nSlider.value = m;
-});
-
-document.querySelectorAll('.n-step').forEach(btn => {
-  btn.addEventListener('click', () => {
-    pauseAnimateIfPlaying();
-    const d = +btn.dataset.d;
-    let n = (+nNumber.value | 0) + d;
-    if (n < 0) n = 0;
-    syncN(n, false);
-  });
-});
+nSlider.addEventListener('input', () => userN(+nSlider.value));
+nNumber.addEventListener('input', () => userN(+nNumber.value));
+nNumber.addEventListener('blur', () => { nNumber.value = state.N; });
+nMax.addEventListener('change', () => { const m = Math.max(1, +nMax.value | 0); nMax.value = m; setSliderMax(m); if (state.N > m) userN(m); else refresh(); });
+document.querySelectorAll('.stepper button').forEach(el => el.addEventListener('click', () => userN(state.N + +el.dataset.d)));
 
 // keyboard control on the canvas
-canvas.tabIndex = 0;
 canvas.addEventListener('keydown', e => {
-  let d = 0;
-  if (e.key === 'ArrowRight' || e.key === 'ArrowUp')   d = e.shiftKey ? 10 : 1;
-  else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') d = e.shiftKey ? -10 : -1;
-  else return;
+  const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+  if (!d) return;
   e.preventDefault();
-  pauseAnimateIfPlaying();
-  let n = (+nNumber.value | 0) + d;
-  if (n < 0) n = 0;
-  syncN(n, false);
+  userN(state.N + d * (e.shiftKey ? 10 : 1));
 });
 
-let fnDebounce;
-fnInput.addEventListener('input', () => {
-  clearTimeout(fnDebounce);
-  fnDebounce = setTimeout(() => {
-    if (recompileFn()) rebuildAndFit();
-  }, 220);
-});
-
-function bindBoundsInput(el) {
-  let t;
-  el.addEventListener('input', () => {
-    clearTimeout(t);
-    t = setTimeout(() => { if (recomputeBounds()) rebuildAndFit(); }, 220);
-  });
-  el.addEventListener('change', () => {
-    if (recomputeBounds()) rebuildAndFit();
-  });
+function changeShape() { if (readFn() && readBounds()) rebuild(); }
+for (const el of [fnInput, aInput, bInput]) {
+  let wait;
+  el.addEventListener('input', () => { clearTimeout(wait); wait = setTimeout(() => { stop(); changeShape(); }, 220); });
 }
-bindBoundsInput(aInput);
-bindBoundsInput(bInput);
-
-document.querySelectorAll('.preset-btn').forEach(b => {
-  b.addEventListener('click', () => {
-    fnInput.value = b.dataset.fn;
-    if (recompileFn()) rebuildAndFit();
-  });
+document.querySelectorAll('.preset').forEach(el => {
+  el.addEventListener('click', () => { stop(); fnInput.value = el.dataset.fn; changeShape(); });
+  const f = compileFn(el.dataset.fn), ys = Array.from({ length: 113 }, (_, i) => f(-Math.PI + 2 * Math.PI * i / 112));
+  const lo = Math.min(...ys), hi = Math.max(...ys);
+  el.querySelector('path').setAttribute('d', 'M' + ys.map((y, i) => `${i / 2},${(27 - 24 * (y - lo) / (hi - lo)).toFixed(1)}`).join('L'));
 });
-document.querySelectorAll('.qb-btn').forEach(b => {
-  b.addEventListener('click', () => {
-    aInput.value = b.dataset.a;
-    bInput.value = b.dataset.b;
-    if (recomputeBounds()) rebuildAndFit();
-  });
-});
+document.querySelectorAll('.quick button').forEach(el => el.addEventListener('click', () => {
+  stop(); aInput.value = el.dataset.a; bInput.value = el.dataset.b; changeShape();
+}));
 
-periodicChk.addEventListener('change', () => { autoFitView(); updateOverlays(); draw(); });
-showCoeffsChk.addEventListener('change', () => { updateOverlays(); });
-showPartialsChk.addEventListener('change', () => { resample(); draw(); });
-resetViewBtn.addEventListener('click', () => { autoFitView(); draw(); });
+/* A "Try this" button sets everything up, then adds the waves one at a time so you see what they do. */
+document.querySelectorAll('.try button').forEach(el => el.addEventListener('click', () => {
+  const N = +el.dataset.n, same = fnInput.value === el.dataset.fn && aInput.value === '-pi' && bInput.value === 'pi';
+  stop();
+  if (!same) { fnInput.value = el.dataset.fn; aInput.value = '-pi'; bInput.value = 'pi'; }
+  goal = N;
+  if (!same || state.N > N) setN(1);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) setN(N);
+  if (same) { autoFitView(); refresh(); } else changeShape();
+  const arrive = () => { stop(); refresh(); };
+  if (state.N === N) return arrive();
+  timer = setInterval(() => { setN(state.N + 1); if (state.N >= N) arrive(); else refresh(); }, Math.min(120, 1100 / (N - state.N)));
+}));
+
+periodicChk.addEventListener('change', () => { autoFitView(); refresh(); });
+showPartialsChk.addEventListener('change', refresh);
+$('reset-view-btn').addEventListener('click', () => { autoFitView(); resample(); draw(); });
 
 playBtn.addEventListener('click', () => {
-  if (playing) {
-    playing = false;
-    clearInterval(playTimer);
-    playBtn.classList.remove('playing');
-    playBtn.innerHTML = '▶ Animate N';
-  } else {
-    playing = true;
-    playBtn.classList.add('playing');
-    playBtn.innerHTML = '⏸ Pause';
-    let dir = 1;
-    playTimer = setInterval(() => {
-      let n = +nNumber.value + dir;
-      const max = +nSlider.max;
-      if (n >= max) { n = max; dir = -1; }
-      if (n <= 0) { n = 0; dir = 1; }
-      nSlider.value = n;
-      syncN(n, true);
-    }, 140);
-  }
+  if (playing) return stop();
+  stop();
+  playing = true;
+  playBtn.textContent = '❚❚ Pause';
+  let dir = 1;
+  timer = setInterval(() => {
+    if (state.N >= +nSlider.max) dir = -1;
+    if (state.N <= 0) dir = 1;
+    setN(state.N + dir);
+    refresh();
+  }, 140);
 });
 
-window.addEventListener('resize', () => { resample(); draw(); });
-
 /* ──── Init ──── */
-recompileFn();
-recomputeBounds();
-state.N = +nNumber.value | 0;
-state.coef = computeFourier(state.fn, state.a, state.b, Math.max(state.N, 1));
-autoFitView();
-updateOverlays();
-draw();
+changeShape();
+new ResizeObserver(() => { resample(); drawBars(); draw(); }).observe(canvas);
+document.fonts?.ready.then(draw);
 </script>
 </body>
 </html>
