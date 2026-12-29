@@ -1,0 +1,212 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Demo previews</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@500&family=JetBrains+Mono:wght@500&family=Roboto:wght@500&display=block" rel="stylesheet">
+<style>
+  body { margin: 0; background: #888; display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 16px; padding: 16px; }
+  svg { width: 100%; display: block; }
+  body.one { display: block; padding: 0; }
+  body.one svg { width: 960px; }
+</style>
+<body>
+<script>
+// The picture on each gallery card. They are for learning: each one shows a single idea a learner
+// can check on the demo itself, labelled, in that demo's own colours and at settings its page allows.
+// The matching sentence is "lesson" in public/projects.js. Keep text at 28px or more: cards are
+// shown about 250px wide.
+//
+// Open this file to see them all, or add #inversion to see one.
+// "node tools/previews.mjs" saves them as preview.png.
+
+const { PI, sin, cos, exp, sqrt, hypot, abs, min, max, floor, atan2 } = Math, TAU = 2 * PI;
+const R = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
+const f = v => Math.round(v * 100) / 100;
+const attrs = o => Object.entries(o).map(([k, v]) => ` ${k}="${v}"`).join('');
+const path = (p, c, w, o = {}) => `<path d="M${p.map(q => f(q[0]) + ' ' + f(q[1])).join('L')}"${attrs({ fill: 'none', stroke: c, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', ...o })}/>`;
+const dash = (p, c, w, o = {}) => path(p, c, w, { 'stroke-dasharray': '9 8', 'stroke-linecap': 'butt', ...o });
+const area = (p, c, o = {}) => path(p, 'none', 0, { fill: c, ...o });
+const text = (x, y, s, size, c, o = {}) => `<text x="${f(x)}" y="${f(y)}" font-size="${size}" fill="${c}"${attrs(o)}>${s}</text>`;
+const halo = (c, w = 10) => ({ stroke: c, 'stroke-width': w, 'stroke-linejoin': 'round', 'paint-order': 'stroke' });
+const mid = { 'text-anchor': 'middle' }, end = { 'text-anchor': 'end' };
+const dot = (x, y, r, c, o = {}) => `<circle cx="${f(x)}" cy="${f(y)}" r="${r}" fill="${c}"${attrs(o)}/>`;
+const bracket = (a, b, y, c, w = 4, h = 11) => path([[a, y - h], [a, y + h]], c, w) + path([[b, y - h], [b, y + h]], c, w) + path([[a, y], [b, y]], c, w);
+const arrow = (a, b, c, w, head = 24) => { const l = hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], k = min(head, l * 0.7), q = [b[0] - u[0] * k, b[1] - u[1] * k], s = k * 0.45; return path([a, [b[0] - u[0] * k * 0.8, b[1] - u[1] * k * 0.8]], c, w, { 'stroke-linecap': 'butt' }) + area([b, [q[0] - u[1] * s, q[1] + u[0] * s], [q[0] + u[1] * s, q[1] - u[0] * s]], c); };
+const page = (bg, font, body) => `<rect width="960" height="540" fill="${bg}"/><g font-family="${font}" font-weight="500">${body}</g>`;
+const sub = t => `<tspan dy="9" font-size="70%">${t}</tspan><tspan dy="-9">&#8203;</tspan>`;
+const sup = t => `<tspan dy="-15" font-size="70%">${t}</tspan><tspan dy="15">&#8203;</tspan>`;
+const seeded = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+// Turn about the vertical axis, then tilt; z is up, and [2] is the distance away.
+const view = (yaw, pitch, u, cx, cy) => (x, y, z) => { const a = x * cos(yaw) - y * sin(yaw), v = x * sin(yaw) + y * cos(yaw); return [cx + u * a, cy - u * (z * cos(pitch) + v * sin(pitch)), v * cos(pitch) - z * sin(pitch)]; };
+const MONO = 'JetBrains Mono, monospace', SANS = 'Roboto, sans-serif', NIGHT = '#0a0a0f';
+
+const DEMOS = {
+
+  // More terms sharpen the step; the first peak (dot) moves in but never sinks to the line.
+  'math/fourier-series'() {
+    const w = 270, s = [1, 7, 35].map((N, i) => {
+      const x0 = 30 + i * 315, X = x => x0 + w / 2 + 69 * x, Y = y => 408 - 222 * y, S = x => { let v = 0.5; for (let n = 1; n <= N; n += 2) v += 2 / (PI * n) * sin(n * x); return v; }, r = w / 138, p = PI / (N + 1);
+      return (i ? path([[x0 - 22, 60], [x0 - 22, 480]], '#324B72', 2) : '') + text(x0, 92, 'N = ' + N, 44, '#fff')
+        + dash([[x0, Y(0)], [X(0), Y(0)], [X(0), Y(1)], [x0 + w, Y(1)]], '#889FBF', 3.5)
+        + path(R(-r, r, 900).map(x => [X(x), Y(S(x))]), '#fff', 5) + dot(X(p), Y(S(p)), 11, '#FF4125', { stroke: '#0B2148', 'stroke-width': 4 });
+    }).join('') + text(930, 138, 'overshoot', 28, '#FF7A63', end);
+    return page('#0B2148', MONO, s);
+  },
+
+  // e^(it) as a curve in (t, Re, Im), with the two shadows the page draws on the (t, Re) and (t, Im) planes.
+  'math/complex-curve-3d'() {
+    const P0 = view(-0.8, 0.36, 82, 322, 262), L = 6.4, a = 1.75, P = (t, re, im) => P0(t - L / 2, re, im);
+    const T = R(0, 2 * TAU, 700), t = v => v / (2 * TAU) * L, pink = '#ff6b8a', or = '#ffb464', gr = '#64ffa0', C = T.map(v => P(t(v), cos(v), sin(v)));
+    const over = C.flatMap((p, i) => C.slice(i + 60).flatMap((q, j) => hypot(p[0] - q[0], p[1] - q[1]) < 1.1 ? [p[2] < q[2] ? i : i + 60 + j] : [])).slice(0, 1).map(n => path(C.slice(n - 22, n + 23), NIGHT, 20, { 'stroke-linecap': 'butt' }) + path(C.slice(n - 30, n + 31), pink, 8)).join(''); // nearer strand in front
+    const wall = [P(0, a, -a), P(L, a, -a), P(L, a, a), P(0, a, a)], ground = [P(0, a, -a), P(L, a, -a), P(L, -a, -a), P(0, -a, -a)];
+    return page(NIGHT, MONO, area(wall, 'rgba(100,255,160,.07)') + area(ground, 'rgba(255,180,100,.08)')
+      + path([...wall, wall[0]], '#2c4a3c', 2) + path([...ground, ground[0]], '#4d3e2e', 2)
+      + path(T.map(v => P(t(v), a, sin(v))), gr, 5) + path(T.map(v => P(t(v), cos(v), -a)), or, 5)
+      + arrow(P(-0.2, 0, 0), P(L + 2.1, 0, 0), '#8b90a8', 3, 18) + text(...P(L + 2.35, 0, -0.16).slice(0, 2), 't', 36, '#b9bdd0')
+      + path(C, NIGHT, 15) + path(C, pink, 8) + over
+      + text(925, 84, `e${sup('it')}`, 58, pink, end) + text(925, 160, 'Im = sin t', 34, gr, end) + text(925, 500, 'Re = cos t', 34, or, end));
+  },
+
+  // OP x OP' = r^2, so halfway in goes to twice as far out.
+  'math/inversion'() {
+    const O = [232, 262], r = 186, cy = '#67e8f9', pk = '#f472b6', bl = '#6c8aff', P = O[0] + r / 2, Q = O[0] + 2 * r, y = O[1];
+    return page(NIGHT, MONO, `<circle cx="${O[0]}" cy="${y}" r="${r}" fill="rgba(108,138,255,.07)" stroke="${bl}" stroke-width="5"/>`
+      + path([O, [930, y]], '#5a5f78', 3, { 'stroke-dasharray': '3 10' })
+      + path([O, [O[0] - r * cos(.9), y - r * sin(.9)]], bl, 3) + text(O[0] - 92, y - 52, 'r', 42, bl)
+      + dot(...O, 8, '#fff') + text(O[0] - 42, y + 16, 'O', 42, '#fff')
+      + dot(P, y, 13, cy) + text(P - 13, y - 28, 'P', 46, cy) + dot(Q, y, 13, pk) + text(Q - 13, y - 28, 'P′', 46, pk)
+      + bracket(O[0], P, y + 62, cy) + text(O[0] + r / 4, y + 112, '½ r', 40, cy, mid)
+      + bracket(O[0], Q, y + 206, pk) + text(O[0] + r, y + 258, '2 r', 40, pk, mid)
+      + text(925, 92, 'OP · OP′ = r²', 44, '#fff', end)
+      + text(925, 146, `<tspan fill="${cy}">½ r</tspan> · <tspan fill="${pk}">2 r</tspan> = r²`, 34, '#8b90a8', end));
+  },
+
+  // The Transport preset with u = sin x on the x-axis: u is the same at both ends of every characteristic.
+  'math/characteristic-lines'() {
+    const P0 = view(0, 0.62, 90, 404, 304), T = 2, P = (x, y, u) => P0(x - 1, (T / 2 - y) * 2.2, u * 0.95), S = R(-3, 3, 26), pink = '#ff6b8a', or = '#ffb864';
+    const at = (s, t) => P(s + t, t, sin(s)), xs = R(-3, 3, 200), c = PI / 2, a = at(c, 0), b = at(c, T);
+    return page(NIGHT, MONO, area([...xs.map(s => at(s, 0)), ...xs.slice().reverse().map(s => at(s, T))], 'rgba(108,232,144,.17)')
+      + S.map(s => path([at(s, 0), at(s, T)], pink, 2.4, { opacity: 0.55 })).join('')
+      + path(xs.map(s => at(s, T)), '#6ce890', 5) + path(xs.map(s => at(s, 0)), or, 6)
+      + path([a, b], NIGHT, 16) + path([a, b], pink, 8) + dot(a[0], a[1], 12, '#fff') + dot(b[0], b[1], 12, '#fff')
+      + text(a[0] + 4, a[1] - 26, 'u = 1', 40, '#fff', mid) + text(b[0] + 22, b[1] - 20, 'u = 1', 40, '#fff', halo(NIGHT))
+      + text(34, 60, 'y = 0: u = sin x', 34, or) + text(925, 478, 'y = 2: same wave', 34, '#6ce890', end) + text(925, 66, `u${sub('x')} + u${sub('y')} = 0`, 40, '#d5d8e6', end));
+  },
+
+  // [[2, 1], [1, 2]]: eigenvalues 3 and 1 along the diagonals; (1, 0) goes to (2, 1) and turns.
+  'math/matrix-transform'() {
+    const bg = '#2442a0', u = 92, O = [312, 270], M = (x, y) => [2 * x + y, x + 2 * y], at = (x, y) => [O[0] + u * x, O[1] - u * y], e = Math.SQRT1_2, th = R(0, TAU, 200), red = '#ff8577', yl = '#ffdc50';
+    return page(bg, MONO, area(th.map(a => at(...M(cos(a), sin(a)))), 'rgba(255,220,80,.12)') + path(th.map(a => at(...M(cos(a), sin(a)))), yl, 5)
+      + dash(th.map(a => at(cos(a), sin(a))), '#c3cff5', 3.5)
+      + arrow(O, at(...M(1, 0)), '#fff', 7, 28) + arrow(O, at(1, 0), '#9fb0ea', 7, 24)
+      + path(R(0.05, atan2(1, 2) - 0.06, 20).map(a => at(1.45 * cos(a), 1.45 * sin(a))), '#fff', 3.5)
+      + arrow(O, at(...M(e, e)), red, 9, 32) + arrow(O, at(-e, e), red, 9, 26)
+      + text(...at(2.24, 2.3), '×3', 46, red, halo(bg)) + text(...at(-1.42, 0.92), '×1', 46, red, halo(bg)) + text(...at(2.16, 0.86), 'turns', 38, '#fff', halo(bg))
+      + path([[718, 196], [700, 196], [700, 344], [718, 344]], '#c3cff5', 5) + path([[884, 196], [902, 196], [902, 344], [884, 344]], '#c3cff5', 5)
+      + [['2', 757, 254], ['1', 845, 254], ['1', 757, 326], ['2', 845, 326]].map(([s, x, y]) => text(x, y, s, 54, '#fff', mid)).join(''));
+  },
+
+  // sin(pi x) along y = 0 with the page's default spacing 0.25: central difference at x = 0.25.
+  'math/finite-differences'() {
+    const h = 0.25, x0 = 0.25, F = x => sin(PI * x), X = x => 250 + 760 * x, Y = y => 420 - 262 * y, bl = '#6c8aff', pk = '#f472b6', yl = '#fbbf24';
+    const est = (F(x0 + h) - F(x0 - h)) / (2 * h), tru = PI * cos(PI * x0), ln = (m, c, a, b) => [[X(a), Y(c + m * (a - x0))], [X(b), Y(c + m * (b - x0))]], m = (F(x0 + h) + F(x0 - h)) / 2;
+    return page(NIGHT, MONO, path([[30, Y(0)], [930, Y(0)]], '#3a3e52', 3)
+      + [-1, 0, 1].map(k => dash([[X(x0 + k * h), Y(0)], [X(x0 + k * h), Y(F(x0 + k * h))]], '#5a5f78', 3)).join('')
+      + path(R(-0.02, 0.8, 300).map(x => [X(x), Y(F(x))]), bl, 6)
+      + dash(ln(tru, F(x0), 0.02, 0.44), '#fff', 4) + path(ln(est, m, -0.01, 0.57), pk, 6)
+      + [-1, 1].map(k => dot(X(x0 + k * h), Y(F(x0 + k * h)), 14, pk, { stroke: NIGHT, 'stroke-width': 4 })).join('') + dot(X(x0), Y(F(x0)), 14, yl, { stroke: NIGHT, 'stroke-width': 4 })
+      + text(X(0), 474, 'x − Δx', 36, pk, mid) + text(X(x0), 474, 'x', 36, yl, mid) + text(X(2 * h), 474, 'x + Δx', 36, pk, mid)
+      + text(34, 66, `estimate ${est.toFixed(2)}`, 38, pk) + text(34, 116, `true slope ${tru.toFixed(2)}`, 38, '#fff'));
+  },
+
+  // Binomial(10, 0.5), the page's opening example.
+  'math/discrete-distributions'() {
+    const n = 10, pmf = k => { let c = 1; for (let i = 0; i < k; i++) c = c * (n - i) / (i + 1); return c / 1024; }, slot = 80, X = k => 80 + slot * k, base = 456, H = p => 1390 * p, bl = '#6c8aff', yl = '#fbbf24', k = 7;
+    return page(NIGHT, MONO, dash([[X(5), 84], [X(5), base]], yl, 4) + text(X(5) - 16, 78, 'mean 5', 38, yl, mid)
+      + R(0, n, n).map(j => `<rect x="${X(j) - 28}" y="${f(base - max(3, H(pmf(j))))}" width="56" height="${f(max(3, H(pmf(j))))}" rx="4" fill="${j === k ? '#fff' : bl}" opacity="${j === k ? 1 : 0.85}"/>` + text(X(j), 502, j, 34, j === k ? '#fff' : '#8b90a8', mid)).join('')
+      + path([[30, base], [930, base]], '#5a5f78', 3)
+      + text(930, 176, `P(X = ${k})`, 38, '#fff', end) + text(930, 226, `= ${pmf(k).toFixed(3)}`, 38, '#fff', end) + path([[X(k) + 14, base - H(pmf(k)) - 14], [X(k) + 58, 244]], '#fff', 3)
+      + text(34, 62, '10 tries', 34, '#b9bdd0') + text(34, 106, 'p = 0.5', 34, '#b9bdd0'));
+  },
+
+  // Double the spread of wave numbers and the packet is half as wide: width = 4 pi / (3 dk).
+  'physics/wave-packet'() {
+    const ink = '#1B1C1D', cx = 478, u = 118, A = 19;
+    return page('#fff', SANS, text(36, 48, 'Spread Δk', 30, '#444746') + text(924, 48, 'Packet width Δx', 30, '#444746', end) + [1, 2, 4].map((dk, i) => {
+      const y = 126 + i * 156, z = TAU / (3 * dk), env = x => 2 * cos(dk * x) + 1, X = x => cx + u * x, wave = (a, b, n) => R(a, b, n).map(x => [X(x), y - A * env(x) * sin(15 * x)]);
+      return `<rect x="${f(X(-z))}" y="${y - 64}" width="${f(2 * z * u)}" height="128" fill="#D3E3FD" opacity=".6"/>` + path(wave(-2.35, 2.35, 1500), '#B9C6DD', 2.6) + path(wave(-z, z, 900), '#1558D6', 3.6)
+        + [1, -1].map(k => dash(R(-z, z, 200).map(x => [X(x), y - k * A * env(x)]), '#C0151D', 3)).join('')
+        + bracket(X(-z), X(z), y + 76, ink, 4, 9) + text(36, y + 18, dk, 54, ink) + text(924, y + 18, (4 * PI / (3 * dk)).toFixed(2), 54, ink, end);
+    }).join('') + text(590, 246, 'envelope', 28, '#C0151D'));
+  },
+
+  // Six of the page's 26 waves at spread 1, and the sum of all 26.
+  'physics/matter-wave'() {
+    const M = 25, dk = 1, r = 22, X = x => 546 + 384 * x / r, xs = R(-r, r, 1400), bl = '#0B57D0', sum = x => { let s = 0; for (let n = 0; n <= M; n++) s += cos((1 + dk * n / M) * x); return s; };
+    return page('#fff', SANS, `<rect x="${f(X(-1.25))}" y="24" width="${f(X(1.25) - X(-1.25))}" height="492" rx="8" fill="#D3E3FD" opacity=".75"/>`
+      + R(0, 5, 5).map(i => path(xs.map(x => [X(x), 62 + i * 42 - 15 * cos((1 + dk * i / 5) * x)]), '#7d8796', 3)).join('')
+      + path(xs.map(x => [X(x), 420 - 3.7 * sum(x)]), bl, 5)
+      + text(30, 158, '6 of 26', 32, '#444746') + text(30, 196, 'waves', 32, '#444746') + text(30, 416, 'sum of', 32, bl) + text(30, 454, 'all 26', 32, bl)
+      + text(X(1.7), 342, 'in step', 32, bl) + text(X(-r + 4.2), 500, 'cancel', 32, '#444746', mid) + text(X(r - 4.2), 500, 'cancel', 32, '#444746', mid));
+  },
+
+  // The page's normally distributed hits, after 50, 500 and 5,000 photons.
+  'physics/quantum-photon'() {
+    const w = 288, s = 48, bl = '#0B57D0';
+    return page('#F0F4F9', SANS, [50, 500, 5000].map((N, i) => {
+      const x0 = 24 + i * (w + 24), rnd = seeded(149); let d = '', n = 0;
+      while (n < N) { const r = s * sqrt(-2 * Math.log(1 - rnd())), a = TAU * rnd(), x = r * cos(a), y = r * sin(a); if (abs(x) < w / 2 - 5 && abs(y) < 190) { d += `M${f(x0 + w / 2 + x)} ${f(286 + y)}h0`; n++; } }
+      return `<rect x="${x0}" y="92" width="${w}" height="390" rx="10" fill="#fff" stroke="#C4C7C5" stroke-width="2"/>` + `<path d="${d}" stroke="${bl}" stroke-width="${5}" stroke-linecap="round" opacity="${.75}"/>` + text(x0 + w / 2, 66, N.toLocaleString('en-US'), 46, '#1B1C1D', mid);
+    }).join('') + text(480, 522, 'photons on the detector', 30, '#444746', mid));
+  },
+
+  // The page's double-slit pattern: counts after few and after many photons, against the wave's prediction.
+  'physics/quantum-wave-particle'() {
+    const prob = v => { const nx = (0.1 + 0.8 * v) * 2 - 1, z = nx * 2; return cos(nx * 15) ** 2 * (abs(z) < 1e-9 ? 1 : (sin(z) / z) ** 2); }, mean = R(0, 1, 4000).reduce((s, v) => s + prob(v), 0) / 4001;
+    const B = 54, x0 = 40, w = 880, bl = '#0B57D0', red = '#C0151D';
+    return page('#fff', SANS, [[60, 256], [6000, 512]].map(([N, base]) => {
+      const rnd = seeded(7), bins = new Array(B).fill(0), top = 118;
+      for (let n = 0; n < N;) { const v = rnd(); if (rnd() < prob(v)) { bins[floor(v * B)]++; n++; } }
+      const hs = bins.map(c => c * top * mean * B / N); if (max(...hs) > 178) throw new Error('bar too tall: ' + max(...hs));
+      return hs.map((h, k) => h ? `<rect x="${f(x0 + (k + .5) * w / B - 6)}" y="${f(base - h)}" width="12" height="${f(h)}" fill="${bl}"/>` : '').join('') + path([[x0 - 10, base], [x0 + w + 10, base]], '#747775', 3)
+        + dash(R(0, 1, 900).map(v => [x0 + v * w, base - top * prob(v)]), red, 4) + text(x0, base - 194, `${N.toLocaleString('en-US')} photons`, 40, '#1B1C1D', halo('#fff', 12));
+    }).join('') + text(x0 + w, 62, 'wave prediction', 34, red, { ...end, ...halo('#fff', 12) }));
+  },
+
+  // E and B along one ray, in step. On the page: switch on "B along the ray".
+  'physics/em-plane-wave'() {
+    const bg = '#1b1c1e', eC = '#ff6b5e', bC = '#6fb1ff', am = '#f5b33d', P = (x, e, b) => [-4 + 400 * x - 58 * b, 292 - 172 * e + 88 * b - 26 * x], E = x => cos(TAU * (x - 0.5)), xs = R(0.25, 2, 500), at = R(0.25, 2, 28), c = 0.5;
+    const sheet = (g, col) => area([...xs.map(g), P(2, 0, 0), P(0.25, 0, 0)], col);
+    return page(bg, 'IBM Plex Sans, sans-serif', sheet(x => P(x, 0, E(x)), 'rgba(111,177,255,.16)') + at.map(x => path([P(x, 0, 0), P(x, 0, E(x))], bC, 2.5, { opacity: .6 })).join('') + path(xs.map(x => P(x, 0, E(x))), bC, 6)
+      + arrow(P(0.1, 0, 0), P(2.2, 0, 0), am, 5, 26)
+      + sheet(x => P(x, E(x), 0), 'rgba(255,107,94,.16)') + at.map(x => path([P(x, 0, 0), P(x, E(x), 0)], eC, 2.5, { opacity: .6 })).join('') + path(xs.map(x => P(x, E(x), 0)), eC, 6)
+      + arrow(P(c, 0, 0), P(c, 1, 0), eC, 9, 32) + arrow(P(c, 0, 0), P(c, 0, 1), bC, 9, 30)
+      + path([P(c, .17, 0), P(c, .17, .24), P(c, 0, .24)], '#fff', 3.5)
+      + text(...P(c, 1.12, 0).slice(0, 2), 'E', 54, eC, mid) + text(P(c, 0, 1)[0] - 6, P(c, 0, 1)[1] + 56, 'B', 54, bC, mid) + text(...P(2.27, -0.06, 0).slice(0, 2), 'k', 54, am) + text(924, 506, 'k: direction of travel', 34, am, end));
+  },
+
+  // One atom of sublattice B and its four neighbours, in the page's sublattice colours, inside the unit cell.
+  'chemistry/silicon'() {
+    const bg = '#101a26', P3 = view(.40, .30, 312, 292, 256), P = p => P3(p[0] - .5, p[1] - .5, p[2] - .5), at = [], items = [];
+    const basis = [[0, 0, 0], [.5, .5, 0], [.5, 0, .5], [0, .5, .5], [.25, .25, .25], [.75, .75, .25], [.75, .25, .75], [.25, .75, .75]], unit = [0, 1].flatMap(x => [0, 1].flatMap(y => [0, 1].map(z => [x, y, z])));
+    for (const c of unit) for (const b of basis) { const p = c.map((v, i) => v + b[i]); if (p.every(v => v <= 1.0001)) at.push(p); }
+    const near = (p, q) => abs(hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) - sqrt(3) / 4) < .01, hub = at.find(p => p.every(v => v === .25)), four = at.filter(p => near(p, hub)), h = P(hub);
+    const cell = unit.flatMap((a, i) => unit.slice(i + 1).filter(b => a.filter((v, k) => v !== b[k]).length === 1).map(b => dash([P(a), P(b)], '#55657a', 2.5))).join('');
+    at.forEach((p, i) => { at.slice(i + 1).forEach(q => { if (near(p, q) && p !== hub && q !== hub) items.push([(P(p)[2] + P(q)[2]) / 2, path([P(p), P(q)], '#28354a', 8)]); }); if (p !== hub && !four.includes(p)) items.push([P(p)[2], dot(P(p)[0], P(p)[1], 15, 'url(#si-g)', { opacity: .5 })]); });
+    const star = [[h[2], dot(h[0], h[1], 29, 'url(#si-b)')], ...four.map(p => { const q = P(p), l = hypot(q[0] - h[0], q[1] - h[1]); return [q[2], path([[h[0] + (q[0] - h[0]) * 24 / l, h[1] + (q[1] - h[1]) * 24 / l], q], '#dbe5f2', 12) + dot(q[0], q[1], 25, 'url(#si-a)')]; })];
+    const back = a => a.sort((m, n) => n[0] - m[0]).map(i => i[1]).join(''), to = k => P(four.find(p => p.join() === k)), ang = q => atan2(q[1] - h[1], q[0] - h[0]), d = to('0,0,0');
+    return '<defs>' + [['g', '#8b97a8', '#3b4657'], ['a', '#cfe0ff', '#5b8cff'], ['b', '#ffe0bd', '#ff9f45']].map(([n, a, b]) => `<radialGradient id="si-${n}" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`).join('') + '</defs>'
+      + page(bg, 'IBM Plex Sans, sans-serif', cell + back(items) + back(star)
+        + path(R(ang(to('0,0.5,0.5')), ang(to('0.5,0,0.5')), 40).map(a => [h[0] + 58 * cos(a), h[1] + 58 * sin(a)]), '#ff9f45', 5) + text(h[0] + 2, h[1] - 74, '109.5°', 36, '#ffb566', { ...mid, ...halo(bg) })
+        + text((h[0] + d[0]) / 2 - 20, (h[1] + d[1]) / 2 + 8, '2.35 Å', 34, '#dbe5f2', { ...end, ...halo(bg) })
+        + text(600, 206, 'Each Si atom', 46, '#ff9f45') + text(600, 266, 'bonds to', 46, '#fff') + text(600, 326, '4 more Si', 46, '#8fb2ff'));
+  },
+};
+
+const only = location.hash.slice(1);
+if (only) document.body.classList.add('one');
+Promise.all(['JetBrains Mono', 'Roboto', 'IBM Plex Sans'].map(n => document.fonts.load(`500 40px "${n}"`, 'AΔ′½·²°Å×−'))).then(loaded => {
+  if (loaded.some(l => !l.length)) throw new Error('Fonts missing');
+  for (const [name, draw] of Object.entries(DEMOS)) if (!only || name.endsWith(only)) document.body.insertAdjacentHTML('beforeend', `<svg viewBox="0 0 960 540" data-demo="${name}">${draw()}</svg>`);
+});
+addEventListener('hashchange', () => location.reload());
+</script>

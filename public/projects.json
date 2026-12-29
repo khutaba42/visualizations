@@ -33,5 +33,12 @@
     "category": "physics",
     "emoji": "⟨ψ⟩",
     "folder": "quantum-wave-particle"
+  },
+  {
+    "id": "discrete-distributions",
+    "title": "Discrete Distributions",
+    "category": "math",
+    "emoji": "🎲",
+    "folder": "discrete-distributions"
   }
 ]

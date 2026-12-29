@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Discrete Distributions — Parameter Explorer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Source+Serif+4:ital,wght@0,300;0,400;0,600;1,300;1,400&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0a0f;
+    color: #c8c8d0;
+    font-family: 'JetBrains Mono', monospace;
+    overflow: hidden;
+    height: 100vh;
+    display: flex;
+  }
+
+  /* ─── Sidebar ─── */
+  .sidebar {
+    width: 340px; min-width: 340px; height: 100vh;
+    background: rgba(10,10,18,0.95);
+    backdrop-filter: blur(14px);
+    border-right: 1px solid rgba(255,255,255,0.06);
+    display: flex; flex-direction: column; z-index: 10; overflow-y: auto;
+  }
+  .sidebar::-webkit-scrollbar { width: 4px; }
+  .sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+
+  .sidebar-header { padding: 20px 24px 0; }
+  .sidebar-header h1 { font-family: 'Source Serif 4', serif; font-weight: 300; font-size: 18px; color: #e8e8f0; margin-bottom: 3px; letter-spacing: 0.5px; }
+  .sidebar-header .subtitle { font-size: 11px; color: #666; margin-bottom: 16px; font-weight: 300; line-height: 1.5; }
+  .sidebar-header .subtitle .he { font-family: 'Source Serif 4', serif; color: #8a8aa0; direction: rtl; unicode-bidi: isolate; }
+
+  .panel { padding: 0 24px 24px; }
+
+  .section-title { font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; color: #6c8aff; margin: 16px 0 9px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.05); }
+
+  /* ─── Distribution picker ─── */
+  .dist-list { display: flex; flex-direction: column; gap: 5px; }
+  .dist-btn {
+    display: flex; flex-direction: column; gap: 2px;
+    padding: 9px 12px; text-align: left;
+    background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 8px; cursor: pointer; transition: all 0.2s; font-family: inherit;
+  }
+  .dist-btn:hover { border-color: rgba(108,138,255,0.35); background: rgba(108,138,255,0.05); }
+  .dist-btn.active { border-color: #6c8aff; background: rgba(108,138,255,0.12); }
+  .dist-btn .db-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .dist-btn .db-en { font-size: 12px; color: #c8c8d0; font-weight: 500; }
+  .dist-btn.active .db-en { color: #e8e8f0; }
+  .dist-btn .db-sym { font-family: 'Source Serif 4', serif; font-style: italic; font-size: 12px; color: #6c8aff; white-space: nowrap; }
+  .dist-btn .db-he { font-size: 11px; color: #777; font-family: 'Source Serif 4', serif; direction: rtl; unicode-bidi: isolate; align-self: flex-end; }
+
+  /* ─── Parameter sliders ─── */
+  .field { margin-bottom: 13px; }
+  .field label { display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; color: #888; margin-bottom: 6px; }
+  .field label .pname { font-family: 'Source Serif 4', serif; font-style: italic; font-size: 14px; color: #b8b8c8; }
+  .field label .pdesc { font-size: 9px; text-transform: uppercase; letter-spacing: 0.8px; color: #555; }
+  .field-value { font-size: 13px; color: #6c8aff; font-weight: 500; font-family: 'JetBrains Mono', monospace; }
+  .field input[type="range"] { width: 100%; -webkit-appearance: none; appearance: none; height: 4px; background: rgba(255,255,255,0.08); border-radius: 2px; outline: none; }
+  .field input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 15px; height: 15px; border-radius: 50%; background: #6c8aff; cursor: pointer; box-shadow: 0 0 8px rgba(108,138,255,0.45); transition: transform 0.12s; }
+  .field input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.18); }
+  .field input[type="range"]::-moz-range-thumb { width: 15px; height: 15px; border: none; border-radius: 50%; background: #6c8aff; cursor: pointer; box-shadow: 0 0 8px rgba(108,138,255,0.45); }
+
+  /* ─── Info / formula box ─── */
+  .info-box { background: rgba(108,138,255,0.06); border: 1px solid rgba(108,138,255,0.12); border-radius: 8px; padding: 13px 14px; font-size: 11px; line-height: 1.65; color: #999; margin-top: 4px; }
+  .info-box .formula { font-family: 'Source Serif 4', serif; color: #cdcde0; font-size: 15px; display: block; text-align: center; margin: 6px 0 10px; letter-spacing: 0.3px; }
+  .info-box .formula sub, .info-box .formula sup { font-size: 0.7em; }
+  .info-box .he-note { font-family: 'Source Serif 4', serif; color: #8d8da4; direction: rtl; unicode-bidi: isolate; display: block; text-align: right; font-size: 12.5px; line-height: 1.7; }
+
+  /* ─── Stats grid ─── */
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 4px; }
+  .stat { background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.05); border-radius: 7px; padding: 8px 10px; }
+  .stat.wide { grid-column: span 2; }
+  .stat .s-label { font-size: 9px; text-transform: uppercase; letter-spacing: 0.8px; color: #666; margin-bottom: 3px; display: flex; justify-content: space-between; }
+  .stat .s-label .s-he { font-family: 'Source Serif 4', serif; text-transform: none; letter-spacing: 0; color: #555; direction: rtl; }
+  .stat .s-val { font-size: 14px; color: #e0e0ea; font-weight: 500; }
+  .stat .s-sym { font-family: 'Source Serif 4', serif; font-style: italic; color: #9aa3c8; }
+
+  /* ─── Toggles / buttons ─── */
+  .checkbox-field { display: flex; align-items: center; gap: 9px; margin: 9px 0; cursor: pointer; font-size: 11.5px; color: #999; user-select: none; }
+  .checkbox-field input[type="checkbox"] { accent-color: #34d399; width: 15px; height: 15px; cursor: pointer; }
+  .checkbox-field .ck-sym { font-family: 'Source Serif 4', serif; font-style: italic; color: #34d399; }
+  .btn-row { display: flex; gap: 7px; margin-top: 8px; }
+  .mini-btn { flex: 1; padding: 8px 6px; font-family: 'JetBrains Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); color: #999; border-radius: 7px; cursor: pointer; transition: all 0.2s; }
+  .mini-btn:hover { border-color: rgba(168,140,255,0.4); color: #c0b0e8; background: rgba(168,140,255,0.06); }
+  .mini-btn.pin { border-color: rgba(168,140,255,0.25); color: #a88cff; }
+  .mini-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  /* ─── Canvas area ─── */
+  .canvas-area { flex: 1; height: 100vh; position: relative; overflow: hidden; }
+  canvas#chart { display: block; width: 100%; height: 100%; }
+
+  .chart-title { position: absolute; top: 22px; left: 30px; z-index: 5; pointer-events: none; }
+  .chart-title .ct-name { font-family: 'Source Serif 4', serif; font-weight: 300; font-size: 22px; color: #e8e8f0; letter-spacing: 0.5px; }
+  .chart-title .ct-name .ct-he { color: #7a7a92; font-size: 17px; margin-left: 10px; }
+  .chart-title .ct-sym { font-family: 'Source Serif 4', serif; font-style: italic; font-size: 16px; color: #6c8aff; margin-top: 3px; }
+
+  .chart-legend { position: absolute; top: 24px; right: 28px; z-index: 5; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+  .leg-item { display: flex; align-items: center; gap: 7px; font-size: 10.5px; color: #8a8a9a; }
+  .leg-swatch { width: 13px; height: 13px; border-radius: 3px; flex-shrink: 0; }
+  .leg-line { width: 16px; height: 0; border-top: 2px dashed; flex-shrink: 0; }
+
+  .tooltip { position: absolute; background: rgba(12,12,22,0.94); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 9px 13px; font-size: 11px; color: #c8c8d0; pointer-events: none; opacity: 0; transition: opacity 0.12s; z-index: 20; line-height: 1.65; white-space: nowrap; }
+  .tooltip.visible { opacity: 1; }
+  .tooltip .tt-k { color: #6c8aff; font-weight: 600; font-family: 'Source Serif 4', serif; font-style: italic; font-size: 13px; }
+  .tooltip .tt-p { color: #e8e8f0; }
+  .tooltip .tt-cdf { color: #777; font-size: 10px; }
+
+  .hint { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 5; font-size: 10px; color: #444; pointer-events: none; text-align: center; }
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+  <div class="sidebar-header">
+    <h1>Discrete Distributions</h1>
+    <div class="subtitle">
+      <span class="he">פילוגים בדידים מרכזיים</span><br>
+      how each PMF reshapes as you drag the parameters
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="section-title">Distribution · פילוג</div>
+    <div class="dist-list" id="dist-list"></div>
+
+    <div class="section-title">Parameters · פרמטרים</div>
+    <div id="params"></div>
+
+    <div class="section-title">Probability mass function</div>
+    <div class="info-box">
+      <span class="formula" id="formula-general"></span>
+      <span class="formula" id="formula-live" style="font-size:12.5px;color:#9090a8;margin-top:-4px;"></span>
+      <span class="he-note" id="he-note"></span>
+    </div>
+
+    <div class="section-title">Moments · תכונות</div>
+    <div class="stats" id="stats"></div>
+
+    <div class="section-title">Overlays · השוואה</div>
+    <div id="toggles"></div>
+    <div class="btn-row">
+      <button class="mini-btn pin" id="pin-btn">📌 Pin current</button>
+      <button class="mini-btn" id="clear-pin-btn" disabled>Clear pin</button>
+    </div>
+  </div>
+</div>
+
+<div class="canvas-area">
+  <canvas id="chart"></canvas>
+  <div class="chart-title">
+    <div class="ct-name"><span id="ct-en"></span><span class="ct-he" id="ct-he"></span></div>
+    <div class="ct-sym" id="ct-sym"></div>
+  </div>
+  <div class="chart-legend" id="legend"></div>
+  <div class="tooltip" id="tooltip"></div>
+  <div class="hint">hover a bar for its exact probability · drag a slider to watch it morph</div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════
+//  NUMERICAL HELPERS — stable for large n via log-gamma
+// ════════════════════════════════════════════════════════════
+function lgamma(x) {
+  // Lanczos approximation
+  const g = 7;
+  const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028,
+    771.32342877765313, -176.61502916214059, 12.507343278686905,
+    -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - lgamma(1 - x);
+  x -= 1;
+  let a = c[0];
+  const t = x + g + 0.5;
+  for (let i = 1; i < g + 2; i++) a += c[i] / (x + i);
+  return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
+}
+function logChoose(n, k) {
+  if (k < 0 || k > n || n < 0) return -Infinity;
+  return lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1);
+}
+function choose(n, k) { const l = logChoose(n, k); return l === -Infinity ? 0 : Math.exp(l); }
+
+// ════════════════════════════════════════════════════════════
+//  DISTRIBUTION DEFINITIONS  (conventions match the course notes)
+// ════════════════════════════════════════════════════════════
+const DISTS = {
+  uniform: {
+    en: 'Uniform', he: 'אחיד',
+    params: [{ key: 'n', name: 'n', desc: '# values', min: 1, max: 20, step: 1, val: 6 }],
+    sym: P => `U{1,…,${P.n}}`,
+    pmf: (k, P) => (k >= 1 && k <= P.n) ? 1 / P.n : 0,
+    lo: P => 1, hi: P => P.n,
+    mean: P => (P.n + 1) / 2,
+    variance: P => (P.n * P.n - 1) / 12,
+    general: 'p<sub>X</sub>(k) = 1 / n',
+    live: P => `= 1 / ${P.n} = ${(1 / P.n).toFixed(4)}`,
+    note: 'מקבל n ערכים שונים בהסתברות שווה 1/n. לא מציירים נקודות מחוץ לתומך.'
+  },
+  bernoulli: {
+    en: 'Bernoulli', he: 'ברנולי',
+    params: [{ key: 'p', name: 'p', desc: 'success prob', min: 0, max: 1, step: 0.01, val: 0.5 }],
+    sym: P => `Bern(${fmtp(P.p)})`,
+    pmf: (k, P) => k === 1 ? P.p : k === 0 ? 1 - P.p : 0,
+    lo: P => 0, hi: P => 1,
+    mean: P => P.p,
+    variance: P => P.p * (1 - P.p),
+    general: 'p<sub>X</sub>(1) = p ,  p<sub>X</sub>(0) = q = 1 − p',
+    live: P => `p = ${fmtp(P.p)} ,  q = ${fmtp(1 - P.p)}`,
+    note: 'אינדיקטור להצלחה בניסוי בודד: X=1 בהסתברות p, אחרת X=0.'
+  },
+  binomial: {
+    en: 'Binomial', he: 'בינומי',
+    params: [
+      { key: 'n', name: 'n', desc: '# trials', min: 1, max: 50, step: 1, val: 10 },
+      { key: 'p', name: 'p', desc: 'success prob', min: 0, max: 1, step: 0.01, val: 0.5 }
+    ],
+    sym: P => `Bin(${P.n}, ${fmtp(P.p)})`,
+    pmf: (k, P) => (k >= 0 && k <= P.n) ? choose(P.n, k) * Math.pow(P.p, k) * Math.pow(1 - P.p, P.n - k) : 0,
+    lo: P => 0, hi: P => P.n,
+    mean: P => P.n * P.p,
+    variance: P => P.n * P.p * (1 - P.p),
+    general: 'p<sub>X</sub>(k) = C(n,k) · p<sup>k</sup> · (1−p)<sup>n−k</sup>',
+    live: P => `n = ${P.n} ,  p = ${fmtp(P.p)} ,  np = ${(P.n * P.p).toFixed(2)}`,
+    note: 'מספר ההצלחות מתוך n ניסויי ברנולי בלתי־תלויים עם פרמטר p.',
+    overlay: { id: 'poisson', label: 'Pois(np) approximation', sym: 'Pois(np)' }
+  },
+  negbin: {
+    en: 'Negative Binomial', he: 'בינומי שלילי',
+    params: [
+      { key: 'r', name: 'r', desc: 'target successes', min: 1, max: 15, step: 1, val: 5 },
+      { key: 'p', name: 'p', desc: 'success prob', min: 0.1, max: 0.95, step: 0.01, val: 0.75 }
+    ],
+    sym: P => `NB(${P.r}, ${fmtp(P.p)})`,
+    // X = number of FAILURES before the r-th success ; support {0,1,2,...}
+    pmf: (k, P) => k >= 0 ? choose(k + P.r - 1, P.r - 1) * Math.pow(P.p, P.r) * Math.pow(1 - P.p, k) : 0,
+    lo: P => 0, hi: P => Infinity,
+    mean: P => P.r * (1 - P.p) / P.p,
+    variance: P => P.r * (1 - P.p) / (P.p * P.p),
+    general: 'p<sub>X</sub>(k) = C(k+r−1, r−1) · p<sup>r</sup> · (1−p)<sup>k</sup>',
+    live: P => `r = ${P.r} ,  p = ${fmtp(P.p)}`,
+    note: 'מספר הכשלונות לפני ההצלחה ה־r בסדרת ברנולי. תומך {0,1,2,…}.'
+  },
+  geometric: {
+    en: 'Geometric', he: 'גיאומטרי',
+    params: [{ key: 'p', name: 'p', desc: 'success prob', min: 0.05, max: 0.95, step: 0.01, val: 0.5 }],
+    sym: P => `Geom(${fmtp(P.p)})`,
+    // X = trial number of the FIRST success ; support {1,2,3,...}
+    pmf: (k, P) => k >= 1 ? P.p * Math.pow(1 - P.p, k - 1) : 0,
+    lo: P => 1, hi: P => Infinity,
+    mean: P => 1 / P.p,
+    variance: P => (1 - P.p) / (P.p * P.p),
+    general: 'p<sub>X</sub>(k) = p · (1−p)<sup>k−1</sup>',
+    live: P => `p = ${fmtp(P.p)} ,  E[X] = 1/p = ${(1 / P.p).toFixed(2)}`,
+    note: 'מספר הניסוי בו מתרחשת ההצלחה הראשונה. תומך {1,2,3,…}.'
+  },
+  hypergeo: {
+    en: 'Hypergeometric', he: 'היפרגיאומטרי',
+    params: [
+      { key: 'N', name: 'N', desc: 'population', min: 2, max: 60, step: 1, val: 30 },
+      { key: 'D', name: 'D', desc: 'successes in pop', min: 0, max: 60, step: 1, val: 20 },
+      { key: 'n', name: 'n', desc: 'draws (no replace)', min: 1, max: 60, step: 1, val: 10 }
+    ],
+    constrain: P => { P.D = Math.min(P.D, P.N); P.n = Math.max(1, Math.min(P.n, P.N)); },
+    sym: P => `HG(${P.n}, ${P.N}, ${P.D})`,
+    pmf: (k, P) => {
+      const lg = logChoose(P.D, k) + logChoose(P.N - P.D, P.n - k) - logChoose(P.N, P.n);
+      return lg === -Infinity ? 0 : Math.exp(lg);
+    },
+    lo: P => Math.max(0, P.n - (P.N - P.D)),
+    hi: P => Math.min(P.n, P.D),
+    mean: P => P.n * P.D / P.N,
+    variance: P => P.n * (P.D / P.N) * ((P.N - P.D) / P.N) * ((P.N - P.n) / (P.N - 1)),
+    general: 'p<sub>X</sub>(k) = [ C(D,k) · C(N−D, n−k) ] / C(N,n)',
+    live: P => `N = ${P.N} ,  D = ${P.D} ,  n = ${P.n}`,
+    note: 'מספר ההצלחות ב־n משיכות ללא החזרה מתוך אוכלוסייה N עם D הצלחות.'
+  },
+  poisson: {
+    en: 'Poisson', he: 'פואסון',
+    params: [{ key: 'lam', name: 'λ', desc: 'rate', min: 0.1, max: 30, step: 0.1, val: 2 }],
+    sym: P => `Pois(${P.lam.toFixed(1)})`,
+    pmf: (k, P) => k >= 0 ? Math.exp(k * Math.log(P.lam) - P.lam - lgamma(k + 1)) : 0,
+    lo: P => 0, hi: P => Infinity,
+    mean: P => P.lam,
+    variance: P => P.lam,
+    general: 'p<sub>X</sub>(k) = e<sup>−λ</sup> · λ<sup>k</sup> / k!',
+    live: P => `λ = ${P.lam.toFixed(1)} ,  E[X] = Var(X) = λ`,
+    note: 'מספר אירועים בלתי־תלויים בקצב λ. גבול של הבינומי: Bin(n,p) ≈ Pois(np).'
+  }
+};
+
+const ORDER = ['uniform', 'bernoulli', 'binomial', 'negbin', 'geometric', 'hypergeo', 'poisson'];
+
+// ════════════════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════════════════
+const state = {
+  dist: 'binomial',
+  P: {},                 // current parameter values
+  overlayOn: false,      // Poisson approx toggle (binomial)
+  pinned: null,          // { bars:{k:p}, sym, color }
+  hoverK: null
+};
+function fmtp(v) { return (Math.round(v * 100) / 100).toString(); }
+
+// initialise params for a distribution
+function initParams(id) {
+  const P = {};
+  DISTS[id].params.forEach(pr => P[pr.key] = pr.val);
+  return P;
+}
+
+// ════════════════════════════════════════════════════════════
+//  BAR COMPUTATION
+// ════════════════════════════════════════════════════════════
+const MAX_BARS = 80;
+function computeBars(id, P) {
+  const d = DISTS[id];
+  if (d.constrain) d.constrain(P);
+  const lo = d.lo(P);
+  let hi = d.hi(P);
+  const bars = [];
+  if (isFinite(hi)) {
+    for (let k = lo; k <= hi && bars.length < MAX_BARS * 2; k++) bars.push({ k, p: d.pmf(k, P) });
+  } else {
+    let cum = 0, k = lo;
+    while (bars.length < MAX_BARS && k < lo + 5000) {
+      const p = d.pmf(k, P);
+      bars.push({ k, p });
+      cum += p;
+      if (cum > 0.9995 && p < 0.0004 && k >= d.mean(P)) break;
+      k++;
+    }
+  }
+  const mass = bars.reduce((s, b) => s + b.p, 0);
+  return { bars, truncated: 1 - mass > 0.002, shownMass: mass };
+}
+
+// ════════════════════════════════════════════════════════════
+//  ANIMATION STATE  (smooth morph between distributions)
+// ════════════════════════════════════════════════════════════
+let cur = {}, tgt = {};
+let ymaxCur = 0.5, ymaxTgt = 0.5;
+let meanCur = 0, meanTgt = 0, sdCur = 0, sdTgt = 0;
+let running = false;
+
+function setTarget() {
+  const d = DISTS[state.dist];
+  const { bars } = computeBars(state.dist, state.P);
+  tgt = {};
+  let mx = 0;
+  bars.forEach(b => { tgt[b.k] = b.p; if (b.p > mx) mx = b.p; });
+  // overlay (Poisson approx) contributes to ymax so nothing clips
+  if (state.overlayOn && state.dist === 'binomial') {
+    const lam = state.P.n * state.P.p;
+    bars.forEach(b => { const pp = Math.exp(b.k * Math.log(lam) - lam - lgamma(b.k + 1)); if (pp > mx) mx = pp; });
+  }
+  if (state.pinned) Object.values(state.pinned.bars).forEach(v => { if (v > mx) mx = v; });
+  ymaxTgt = Math.max(0.02, mx * 1.18);
+  meanTgt = d.mean(state.P);
+  sdTgt = Math.sqrt(Math.max(0, d.variance(state.P)));
+  kick();
+}
+
+function kick() { if (!running) { running = true; requestAnimationFrame(loop); } }
+
+function loop() {
+  const f = 0.22;
+  let moving = false;
+  const keys = new Set([...Object.keys(cur), ...Object.keys(tgt)]);
+  keys.forEach(kk => {
+    const t = tgt[kk] || 0, c = cur[kk] || 0;
+    const nc = c + (t - c) * f;
+    if (Math.abs(t - c) > 1e-5) moving = true;
+    if (nc < 1e-6 && !tgt[kk]) delete cur[kk]; else cur[kk] = nc;
+  });
+  const lerp = (a, b) => a + (b - a) * f;
+  if (Math.abs(ymaxTgt - ymaxCur) > 1e-4) moving = true;
+  if (Math.abs(meanTgt - meanCur) > 1e-3) moving = true;
+  ymaxCur = lerp(ymaxCur, ymaxTgt); meanCur = lerp(meanCur, meanTgt); sdCur = lerp(sdCur, sdTgt);
+  draw();
+  if (moving) requestAnimationFrame(loop); else running = false;
+}
+
+// ════════════════════════════════════════════════════════════
+//  CANVAS / DRAW
+// ════════════════════════════════════════════════════════════
+const canvas = document.getElementById('chart');
+const ctx = canvas.getContext('2d');
+const tooltip = document.getElementById('tooltip');
+let W, H;
+const PAD = { l: 62, r: 30, t: 76, b: 54 };
+
+function resize() {
+  const a = canvas.parentElement;
+  canvas.width = a.clientWidth * devicePixelRatio;
+  canvas.height = a.clientHeight * devicePixelRatio;
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  W = a.clientWidth; H = a.clientHeight;
+  draw();
+}
+window.addEventListener('resize', resize);
+
+// domain of integer k values currently on screen
+function domain() {
+  const ks = new Set();
+  Object.keys(cur).forEach(k => { if (cur[k] > 1e-4) ks.add(+k); });
+  Object.keys(tgt).forEach(k => ks.add(+k));
+  if (state.pinned) Object.keys(state.pinned.bars).forEach(k => ks.add(+k));
+  if (ks.size === 0) return { kmin: 0, kmax: 1 };
+  const arr = [...ks];
+  return { kmin: Math.min(...arr), kmax: Math.max(...arr) };
+}
+
+function xFor(k, kmin, slot) { return PAD.l + (k - kmin + 0.5) * slot; }
+
+let lastGeom = null;
+function draw() {
+  if (!W) return;
+  ctx.clearRect(0, 0, W, H);
+  const plotW = W - PAD.l - PAD.r, plotH = H - PAD.t - PAD.b;
+  const baseY = PAD.t + plotH;
+  const { kmin, kmax } = domain();
+  const nSlots = kmax - kmin + 1;
+  const slot = plotW / nSlots;
+  const barW = Math.min(slot * 0.72, 46);
+  lastGeom = { kmin, kmax, slot, baseY, plotH, plotW };
+
+  // ── grid lines + y axis (probability) ──
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.fillStyle = '#555';
+  ctx.font = '10px JetBrains Mono';
+  ctx.textAlign = 'right';
+  const yTicks = 5;
+  for (let i = 0; i <= yTicks; i++) {
+    const v = ymaxCur * i / yTicks;
+    const y = baseY - (v / ymaxCur) * plotH;
+    ctx.beginPath(); ctx.moveTo(PAD.l, y); ctx.lineTo(W - PAD.r, y); ctx.stroke();
+    ctx.fillText(v.toFixed(2), PAD.l - 9, y + 3);
+  }
+  // axis labels
+  ctx.save();
+  ctx.translate(16, PAD.t + plotH / 2); ctx.rotate(-Math.PI / 2);
+  ctx.fillStyle = '#666'; ctx.font = '12px "Source Serif 4", serif'; ctx.textAlign = 'center';
+  ctx.fillText('P(X = k)', 0, 0);
+  ctx.restore();
+  ctx.fillStyle = '#666'; ctx.font = '13px "Source Serif 4", serif'; ctx.textAlign = 'center';
+  ctx.fillText('k', PAD.l + plotW / 2, H - 14);
+
+  // ── std-dev band ──
+  if (sdCur > 0 && isFinite(meanCur)) {
+    const xL = xFor(meanCur - sdCur, kmin, slot) - slot / 2;
+    const xR = xFor(meanCur + sdCur, kmin, slot) - slot / 2;
+    ctx.fillStyle = 'rgba(251,191,36,0.05)';
+    ctx.fillRect(Math.max(PAD.l, xL), PAD.t, Math.min(W - PAD.r, xR) - Math.max(PAD.l, xL), plotH);
+  }
+
+  // ── pinned ghost bars (behind) ──
+  if (state.pinned) {
+    Object.keys(state.pinned.bars).forEach(kk => {
+      const k = +kk, p = state.pinned.bars[kk];
+      const x = xFor(k, kmin, slot);
+      const h = (p / ymaxCur) * plotH;
+      ctx.fillStyle = 'rgba(168,140,255,0.10)';
+      ctx.strokeStyle = 'rgba(168,140,255,0.55)';
+      ctx.lineWidth = 1.2;
+      roundRect(x - barW / 2, baseY - h, barW, h, 3);
+      ctx.fill(); ctx.stroke();
+    });
+  }
+
+  // ── main PMF bars ──
+  const keys = Object.keys(cur);
+  keys.forEach(kk => {
+    const k = +kk, p = cur[kk];
+    if (p < 1e-5) return;
+    const x = xFor(k, kmin, slot);
+    const h = (p / ymaxCur) * plotH;
+    const hot = state.hoverK === k;
+    const grad = ctx.createLinearGradient(0, baseY - h, 0, baseY);
+    if (hot) { grad.addColorStop(0, '#9db4ff'); grad.addColorStop(1, 'rgba(108,138,255,0.55)'); }
+    else { grad.addColorStop(0, '#6c8aff'); grad.addColorStop(1, 'rgba(108,138,255,0.32)'); }
+    ctx.fillStyle = grad;
+    roundRect(x - barW / 2, baseY - h, barW, h, 3);
+    ctx.fill();
+    if (hot) { ctx.strokeStyle = '#cdd8ff'; ctx.lineWidth = 1.4; ctx.stroke(); }
+  });
+
+  // ── value labels on top (only when few bars) ──
+  if (nSlots <= 15) {
+    ctx.fillStyle = 'rgba(205,205,225,0.8)';
+    ctx.font = '10px JetBrains Mono'; ctx.textAlign = 'center';
+    keys.forEach(kk => {
+      const k = +kk, p = cur[kk];
+      if (p < 1e-4) return;
+      const x = xFor(k, kmin, slot);
+      const h = (p / ymaxCur) * plotH;
+      ctx.fillText((tgt[kk] !== undefined ? tgt[kk] : p).toFixed(3), x, baseY - h - 7);
+    });
+  }
+
+  // ── Poisson approximation overlay (binomial) ──
+  if (state.overlayOn && state.dist === 'binomial') {
+    const lam = state.P.n * state.P.p;
+    const pts = [];
+    for (let k = kmin; k <= kmax; k++) {
+      const pp = Math.exp(k * Math.log(lam) - lam - lgamma(k + 1));
+      pts.push({ x: xFor(k, kmin, slot), y: baseY - (pp / ymaxCur) * plotH });
+    }
+    ctx.strokeStyle = 'rgba(52,211,153,0.85)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    pts.forEach((pt, i) => i ? ctx.lineTo(pt.x, pt.y) : ctx.moveTo(pt.x, pt.y));
+    ctx.stroke();
+    ctx.fillStyle = '#34d399';
+    pts.forEach(pt => { ctx.beginPath(); ctx.arc(pt.x, pt.y, 3, 0, 7); ctx.fill(); });
+  }
+
+  // ── x tick labels ──
+  ctx.fillStyle = '#777'; ctx.font = '10px JetBrains Mono'; ctx.textAlign = 'center';
+  const step = nSlots <= 22 ? 1 : Math.ceil(nSlots / 18);
+  for (let k = kmin; k <= kmax; k += step) {
+    ctx.fillText(k, xFor(k, kmin, slot), baseY + 18);
+  }
+
+  // ── mean line ──
+  if (isFinite(meanCur)) {
+    const mx = xFor(meanCur, kmin, slot) - slot / 2;
+    if (mx >= PAD.l - 2 && mx <= W - PAD.r + 2) {
+      ctx.strokeStyle = 'rgba(251,191,36,0.85)';
+      ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(mx, PAD.t - 6); ctx.lineTo(mx, baseY); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#fbbf24'; ctx.font = '600 11px JetBrains Mono'; ctx.textAlign = 'center';
+      ctx.fillText('μ = ' + meanCur.toFixed(2), mx, PAD.t - 12);
+    }
+  }
+}
+
+function roundRect(x, y, w, h, r) {
+  if (h < 0.5) h = 0.5;
+  r = Math.min(r, w / 2, h);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, 0);
+  ctx.arcTo(x, y + h, x, y, 0);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+// ════════════════════════════════════════════════════════════
+//  HOVER / TOOLTIP
+// ════════════════════════════════════════════════════════════
+canvas.addEventListener('mousemove', e => {
+  if (!lastGeom) return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const { kmin, kmax, slot, baseY, plotH } = lastGeom;
+  const k = Math.round((mx - PAD.l) / slot - 0.5) + kmin;
+  if (k >= kmin && k <= kmax && tgt[k] !== undefined && my < baseY + 4 && my > PAD.t - 30) {
+    state.hoverK = k;
+    // cumulative up to k
+    let cdf = 0;
+    Object.keys(tgt).forEach(j => { if (+j <= k) cdf += tgt[j]; });
+    const p = tgt[k];
+    tooltip.innerHTML = `<span class="tt-k">k = ${k}</span><br>` +
+      `<span class="tt-p">P(X=${k}) = ${fmtProb(p)}</span><br>` +
+      `<span class="tt-cdf">P(X≤${k}) = ${cdf.toFixed(4)}</span>`;
+    tooltip.classList.add('visible');
+    let tx = mx + 16, ty = my - 10;
+    if (tx > W - 160) tx = mx - 150;
+    tooltip.style.left = tx + 'px';
+    tooltip.style.top = ty + 'px';
+    draw();
+  } else if (state.hoverK !== null) {
+    state.hoverK = null; tooltip.classList.remove('visible'); draw();
+  }
+});
+canvas.addEventListener('mouseleave', () => {
+  if (state.hoverK !== null) { state.hoverK = null; tooltip.classList.remove('visible'); draw(); }
+});
+function fmtProb(p) {
+  if (p === 0) return '0';
+  if (p < 0.0001) return p.toExponential(2);
+  return p.toFixed(4);
+}
+
+// ════════════════════════════════════════════════════════════
+//  SIDEBAR BUILDERS
+// ════════════════════════════════════════════════════════════
+function buildDistList() {
+  const wrap = document.getElementById('dist-list');
+  wrap.innerHTML = '';
+  ORDER.forEach(id => {
+    const d = DISTS[id];
+    const b = document.createElement('button');
+    b.className = 'dist-btn' + (id === state.dist ? ' active' : '');
+    b.innerHTML = `<div class="db-top"><span class="db-en">${d.en}</span><span class="db-sym">${d.sym(initParams(id))}</span></div><span class="db-he">${d.he}</span>`;
+    b.onclick = () => selectDist(id);
+    wrap.appendChild(b);
+  });
+}
+
+function buildParams() {
+  const wrap = document.getElementById('params');
+  wrap.innerHTML = '';
+  DISTS[state.dist].params.forEach(pr => {
+    const f = document.createElement('div');
+    f.className = 'field';
+    f.innerHTML = `<label><span class="pname">${pr.name}</span> <span class="pdesc">${pr.desc}</span> <span class="field-value" id="pv-${pr.key}"></span></label>
+      <input type="range" id="pr-${pr.key}" min="${pr.min}" max="${pr.max}" step="${pr.step}" value="${state.P[pr.key]}">`;
+    wrap.appendChild(f);
+    const input = f.querySelector('input');
+    input.addEventListener('input', () => {
+      let v = parseFloat(input.value);
+      state.P[pr.key] = v;
+      onParamChange();
+    });
+  });
+  syncParamLabels();
+}
+
+function syncParamLabels() {
+  const d = DISTS[state.dist];
+  // dynamic constraint for hypergeometric: D,n cannot exceed N
+  if (d.constrain) d.constrain(state.P);
+  d.params.forEach(pr => {
+    const lbl = document.getElementById('pv-' + pr.key);
+    const inp = document.getElementById('pr-' + pr.key);
+    if (!lbl) return;
+    // hypergeometric: cap D and n sliders at N
+    if (state.dist === 'hypergeo' && (pr.key === 'D' || pr.key === 'n')) {
+      inp.max = state.P.N;
+    }
+    if (inp && +inp.value !== state.P[pr.key]) inp.value = state.P[pr.key];
+    let txt = state.P[pr.key];
+    if (pr.key === 'p') txt = fmtp(state.P.p);
+    if (pr.key === 'lam') txt = state.P.lam.toFixed(1);
+    lbl.textContent = txt;
+  });
+}
+
+function buildToggles() {
+  const wrap = document.getElementById('toggles');
+  wrap.innerHTML = '';
+  const ov = DISTS[state.dist].overlay;
+  if (ov) {
+    const lab = document.createElement('label');
+    lab.className = 'checkbox-field';
+    lab.innerHTML = `<input type="checkbox" id="overlay-ck" ${state.overlayOn ? 'checked' : ''}> <span>show <span class="ck-sym">${ov.sym}</span> approximation</span>`;
+    wrap.appendChild(lab);
+    lab.querySelector('input').addEventListener('change', e => { state.overlayOn = e.target.checked; setTarget(); buildLegend(); });
+  } else {
+    wrap.innerHTML = `<div style="font-size:11px;color:#555;line-height:1.5;">Pin the current curve, then change parameters to compare against the frozen <span style="color:#a88cff;">ghost</span>.</div>`;
+  }
+}
+
+function buildStats() {
+  const d = DISTS[state.dist];
+  const P = state.P;
+  const mean = d.mean(P), v = d.variance(P), sd = Math.sqrt(Math.max(0, v));
+  // mode = argmax of pmf over shown bars
+  const { bars, truncated, shownMass } = computeBars(state.dist, P);
+  let mode = bars.length ? bars[0].k : 0, mp = -1;
+  bars.forEach(b => { if (b.p > mp) { mp = b.p; mode = b.k; } });
+  const lo = d.lo(P), hi = d.hi(P);
+  const supp = isFinite(hi) ? `{${lo}, …, ${hi}}` : `{${lo}, ${lo + 1}, ${lo + 2}, …}`;
+  const wrap = document.getElementById('stats');
+  wrap.innerHTML =
+    statCell('E[X]', 'μ', 'תוחלת', mean.toFixed(3)) +
+    statCell('Var(X)', 'σ²', 'שונות', v.toFixed(3)) +
+    statCell('Std', 'σ', 'ס.ת.', sd.toFixed(3)) +
+    statCell('Mode', '', 'שכיח', mode) +
+    `<div class="stat wide"><div class="s-label"><span>Support</span><span class="s-he">תומך</span></div><div class="s-val s-sym" style="font-size:13px;">${supp}</div></div>` +
+    (truncated ? `<div class="stat wide"><div class="s-label"><span>Tail beyond chart</span></div><div class="s-val" style="font-size:12px;color:#c08a8a;">+${(1 - shownMass).toExponential(2)} mass not shown</div></div>` : '');
+}
+function statCell(label, sym, he, val) {
+  return `<div class="stat"><div class="s-label"><span>${label}</span><span class="s-he">${he}</span></div><div class="s-val"><span class="s-sym">${sym ? sym + ' = ' : ''}</span>${val}</div></div>`;
+}
+
+function buildFormula() {
+  const d = DISTS[state.dist];
+  document.getElementById('formula-general').innerHTML = d.general;
+  document.getElementById('formula-live').textContent = d.live(state.P);
+  document.getElementById('he-note').textContent = d.note;
+}
+
+function buildLegend() {
+  const wrap = document.getElementById('legend');
+  let html = `<div class="leg-item"><span class="leg-swatch" style="background:#6c8aff;"></span>p<sub style="font-style:italic;font-family:serif;">X</sub>(k)</div>`;
+  html += `<div class="leg-item"><span class="leg-line" style="border-color:#fbbf24;"></span>mean μ</div>`;
+  if (state.overlayOn && state.dist === 'binomial')
+    html += `<div class="leg-item"><span class="leg-swatch" style="background:#34d399;border-radius:50%;width:11px;height:11px;"></span>Pois(np)</div>`;
+  if (state.pinned)
+    html += `<div class="leg-item"><span class="leg-swatch" style="background:transparent;border:1.5px solid #a88cff;"></span>pinned ${state.pinned.sym}</div>`;
+  wrap.innerHTML = html;
+}
+
+function buildTitle() {
+  const d = DISTS[state.dist];
+  document.getElementById('ct-en').textContent = d.en;
+  document.getElementById('ct-he').textContent = d.he;
+  document.getElementById('ct-sym').textContent = d.sym(state.P);
+}
+
+// ════════════════════════════════════════════════════════════
+//  EVENTS
+// ════════════════════════════════════════════════════════════
+function selectDist(id) {
+  if (id === state.dist) return;
+  state.dist = id;
+  state.P = initParams(id);
+  state.overlayOn = false;
+  state.hoverK = null;
+  state.pinned = null;
+  document.getElementById('clear-pin-btn').disabled = true;
+  buildDistList(); buildParams(); buildToggles(); refresh();
+}
+
+function onParamChange() {
+  syncParamLabels();
+  refresh();
+}
+
+function refresh() {
+  buildFormula(); buildStats(); buildTitle(); buildLegend();
+  setTarget();
+}
+
+document.getElementById('pin-btn').addEventListener('click', () => {
+  const { bars } = computeBars(state.dist, state.P);
+  const obj = {};
+  bars.forEach(b => obj[b.k] = b.p);
+  state.pinned = { bars: obj, sym: DISTS[state.dist].sym(state.P), color: '#a88cff' };
+  document.getElementById('clear-pin-btn').disabled = false;
+  buildLegend(); setTarget();
+});
+document.getElementById('clear-pin-btn').addEventListener('click', () => {
+  state.pinned = null;
+  document.getElementById('clear-pin-btn').disabled = true;
+  buildLegend(); setTarget();
+});
+
+// ════════════════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════════════════
+state.P = initParams(state.dist);
+buildDistList(); buildParams(); buildToggles();
+buildFormula(); buildStats(); buildTitle(); buildLegend();
+resize();
+// intro animation from zero
+cur = {}; ymaxCur = 0.02; meanCur = DISTS[state.dist].mean(state.P);
+setTarget();
+</script>
+</body>
+</html>
