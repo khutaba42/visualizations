@@ -13,16 +13,17 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
 <style>
   :root {
+    color-scheme: dark;
     --bg: #141517;        /* viewport */
     --panel: #1b1c1f;
     --rule: #2c2e33;
     --rule-strong: #3d4047;
     --text: #e6e6e3;
-    --muted: #8e9096;
-    --faint: #5d6067;
-    --amber: #e0a43a;     /* wave vector k, phasor: the one accent */
-    --e: #e5534b;         /* electric field, and Re: the physical part */
-    --b: #4f8fd6;         /* magnetic field */
+    --muted: #b0b2b8;
+    --faint: #8e9097;
+    --amber: #f2b13c;     /* wave vector k, phasor: the one accent */
+    --e: #ff6b5e;         /* electric field, and Re: the physical part */
+    --b: #6cb0ff;         /* magnetic field */
     --sans: "IBM Plex Sans", system-ui, sans-serif;
     --mono: "IBM Plex Mono", ui-monospace, monospace;
   }
@@ -31,36 +32,33 @@
   body {
     background: var(--bg);
     color: var(--text);
-    font: 13px/1.45 var(--sans);
+    font: 14px/1.45 var(--sans);
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-columns: minmax(0, 1fr) 336px;
     grid-template-rows: 100%;
     overflow: hidden;
   }
 
   /* ---------- viewport ---------- */
-  .view { position: relative; min-width: 0; }
-  #canvas { position: absolute; inset: 0; }
-  #canvas canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  .view { min-width: 0; min-height: 0; display: grid; grid-template: 40px auto minmax(0, 1fr) auto auto / minmax(0, 1fr); }
+  #canvas { position: relative; min-height: 0; overflow: hidden; }
+  #canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
   #canvas canvas:active { cursor: grabbing; }
 
   .view-head {
-    position: absolute; top: 0; left: 0; right: 0;
-    display: flex; align-items: stretch; gap: 0;
+    display: flex; align-items: stretch; gap: 0; min-width: 0;
     border-bottom: 1px solid var(--rule);
-    background: var(--bg);
-    height: 40px;
   }
   .back {
-    display: flex; align-items: center; padding: 0 14px;
-    color: var(--muted); text-decoration: none; font-family: var(--mono); font-size: 12px;
+    display: flex; align-items: center; padding: 0 14px; white-space: nowrap;
+    color: var(--muted); text-decoration: none; font-size: 13px;
     border-right: 1px solid var(--rule);
   }
   .back:hover { color: var(--text); }
   .tabs { display: flex; }
   .tab {
     appearance: none; border: 0; background: none; color: var(--muted);
-    font: 500 12px var(--sans); letter-spacing: .02em;
+    font: 500 13px var(--sans); white-space: nowrap;
     padding: 0 16px; cursor: pointer;
     border-right: 1px solid var(--rule);
     box-shadow: inset 0 -2px 0 transparent;
@@ -68,138 +66,172 @@
   .tab:hover { color: var(--text); }
   .tab[aria-selected="true"] { color: var(--text); box-shadow: inset 0 -2px 0 var(--amber); }
   .view-head .spacer { flex: 1; }
-  .hint { align-self: center; padding: 0 14px; color: var(--faint); font: 11px var(--mono); }
+  .hint { align-self: center; padding: 0 14px; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; }
 
-  .eq {
-    position: absolute; top: 52px; left: 14px;
-    font-size: 15px; color: var(--text);
-    pointer-events: none;
-  }
-  .eq .sub { margin-top: 6px; font: 11px var(--mono); color: var(--muted); }
-  .eq .sub span + span { margin-left: 14px; }
+  /* measured values and the formula, above the picture and never on it */
+  .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 28px; padding: 10px 16px 4px; }
+  .values { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 18px; font: 500 20px var(--mono); min-height: 30px; }
+  .values small { font: 13px var(--sans); color: var(--muted); }
+  .eq { font-size: 15px; }
+  .eq .sub { margin-top: 2px; font: 12px var(--mono); color: var(--muted); }
+  .eq .sub span { display: inline-block; white-space: nowrap; margin-right: 14px; }
 
-  .legend {
-    position: absolute; left: 14px; right: 14px; bottom: 12px;
-    display: flex; flex-wrap: wrap; gap: 4px 16px;
-    font: 11px var(--mono); color: var(--muted); pointer-events: none;
-  }
-  .legend i { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 6px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 6px 16px 8px; font-size: 13px; color: var(--muted); }
+  .legend i { display: inline-block; width: 16px; height: 3px; vertical-align: middle; margin-right: 6px; }
 
   /* ---------- panel ---------- */
   aside {
     background: var(--panel);
     border-left: 1px solid var(--rule);
-    display: flex; flex-direction: column; min-height: 0; min-width: 0;
+    min-height: 0; min-width: 0; overflow-y: auto;
   }
-  .title { padding: 12px 16px 10px; border-bottom: 1px solid var(--rule); }
-  .title h1 { margin: 0; font: 600 14px var(--sans); letter-spacing: .01em; }
-  .title p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+  .title { padding: 12px 16px 0; }
+  .lesson { padding: 12px 16px 14px; border-bottom: 1px solid var(--rule); }
+  .try { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .try span { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+  .try .btn { min-width: 0; padding: 8px 4px; font: 500 13px var(--sans); }
+  .btn[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .notice { margin: 12px 0 0; font-size: 15px; line-height: 1.5; min-height: 9em; text-wrap: pretty; }
+  .notice b { display: block; font-weight: 600; }
+  .title h1 { margin: 0; font: 600 18px var(--sans); }
+  .title p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
 
   .transport {
-    display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center;
-    padding: 12px 16px; border-bottom: 1px solid var(--rule);
+    display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px 24px; align-items: center;
+    padding: 10px 16px 12px; border-top: 1px solid var(--rule); background: var(--panel);
   }
   .btn {
     appearance: none; cursor: pointer;
-    font: 500 12px var(--mono); color: var(--text);
+    font: 500 13px var(--sans); color: var(--text);
     background: transparent; border: 1px solid var(--rule-strong); border-radius: 2px;
-    padding: 5px 10px; min-width: 64px;
+    padding: 8px 12px; min-width: 72px;
   }
   .btn:hover { border-color: var(--muted); }
-  .btn.small { min-width: 0; padding: 2px 7px; font-size: 11px; color: var(--muted); }
+  .btn.small { min-width: 0; padding: 4px 9px; font-size: 12px; color: var(--muted); }
   .btn.small:hover { color: var(--text); }
 
-  .scroll { flex: 1; overflow-y: auto; }
   section { padding: 12px 16px 14px; border-bottom: 1px solid var(--rule); }
   section h2 {
-    margin: 0 0 10px; font: 500 10.5px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--faint);
+    margin: 0 0 10px; font: 600 13px var(--sans); color: var(--text);
     display: flex; justify-content: space-between; align-items: center;
   }
   .row { margin-top: 10px; }
   .row:first-of-type { margin-top: 0; }
-  .row label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+  .row label { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 2px; }
   .row output { font-family: var(--mono); color: var(--text); }
-  .note { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+  .note { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
   .note .katex { font-size: 1em; color: var(--text); }
 
-  input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 18px; background: transparent; margin: 0; }
-  input[type="range"]::-webkit-slider-runnable-track { height: 2px; background: var(--rule-strong); }
-  input[type="range"]::-moz-range-track { height: 2px; background: var(--rule-strong); }
+  input[type="range"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 24px; background: transparent; margin: 0; cursor: pointer; }
+  input[type="range"]::-webkit-slider-runnable-track { height: 3px; background: #6a6e77; }
+  input[type="range"]::-moz-range-track { height: 3px; background: #6a6e77; }
   input[type="range"]::-webkit-slider-thumb {
-    -webkit-appearance: none; width: 10px; height: 14px; margin-top: -6px;
+    -webkit-appearance: none; width: 14px; height: 18px; margin-top: -7.5px;
     background: var(--text); border: 0; border-radius: 1px;
   }
-  input[type="range"]::-moz-range-thumb { width: 10px; height: 14px; background: var(--text); border: 0; border-radius: 1px; }
+  input[type="range"]::-moz-range-thumb { width: 14px; height: 18px; background: var(--text); border: 0; border-radius: 1px; }
 
-  .check { display: flex; align-items: center; gap: 9px; padding: 4px 0; font-size: 12px; color: var(--text); cursor: pointer; }
-  .check input { margin: 0; accent-color: var(--amber); }
-  .check .sw { width: 14px; height: 2px; flex: none; }
+  .check { display: flex; align-items: center; gap: 9px; padding: 5px 0; font-size: 13px; color: var(--text); cursor: pointer; }
+  .check input { margin: 0; width: 16px; height: 16px; accent-color: var(--amber); }
+  .check .sw { width: 14px; height: 3px; flex: none; }
   .check .tex { margin-left: auto; color: var(--muted); }
 
   .seg { display: inline-flex; border: 1px solid var(--rule-strong); border-radius: 2px; }
   .seg button {
     appearance: none; border: 0; background: none; cursor: pointer;
-    font: 11px var(--mono); color: var(--muted); padding: 4px 9px;
+    font: 13px var(--sans); color: var(--muted); padding: 7px 12px;
   }
   .seg button + button { border-left: 1px solid var(--rule-strong); }
   .seg button[aria-pressed="true"] { color: var(--bg); background: var(--text); }
 
   .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1px solid var(--rule); }
-  .compare > div { padding: 9px 10px; font-size: 12px; color: var(--muted); }
+  .compare > div { padding: 9px 10px; font-size: 13px; color: var(--muted); }
   .compare > div + div { border-left: 1px solid var(--rule); }
-  .compare b { display: block; font: 500 10.5px var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--text); margin-bottom: 4px; }
+  .compare b { display: block; font: 600 13px var(--sans); color: var(--text); margin-bottom: 4px; }
 
-  :focus-visible { outline: 1px solid var(--amber); outline-offset: 2px; }
+  :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
   [hidden] { display: none !important; }
 
+  @media (max-width: 1100px) { .hint { display: none; } }
   @media (max-width: 860px) {
-    body { grid-template-columns: minmax(0, 1fr); grid-template-rows: 58vh minmax(0, 1fr); overflow: hidden; }
-    aside { border-left: 0; border-top: 1px solid var(--rule); }
-    .hint { display: none; }
-    .eq { font-size: 13px; }
+    html, body { height: auto; }
+    body { display: flex; flex-direction: column; overflow: visible; }
+    aside { display: contents; }
+    .view { display: contents; }
+    .view-head { order: 0; height: 44px; } .title { order: 1; } .lesson { order: 2; }
+    .top { display: contents; } .values { order: 3; padding: 4px 16px 0; } #canvas { order: 4; height: 330px; } .legend { order: 5; } .transport { order: 6; }
+    .eq { order: 7; padding: 12px 16px; } .scroll { order: 8; background: var(--panel); border-top: 1px solid var(--rule); }
+    .notice { min-height: 0; }
+    .tab, .back { padding: 0 11px; }
+    .transport { grid-template-columns: auto minmax(0, 1fr); border-bottom: 1px solid var(--rule); }
+    .transport .wide { grid-column: 1 / -1; }
   }
 </style>
 </head>
 <body>
 
 <div class="view">
-  <div id="canvas"></div>
-
   <div class="view-head">
-    <a class="back" href="../../../index.html">&larr; index</a>
+    <a class="back" href="../../../index.html">&larr; All visualizations</a>
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" id="tab-wave" aria-selected="true">Plane wave</button>
       <button class="tab" role="tab" id="tab-complex" aria-selected="false">Complex form</button>
     </div>
     <div class="spacer"></div>
-    <div class="hint">drag: orbit &middot; wheel: zoom &middot; space: play</div>
+    <div class="hint">Drag to look around &middot; scroll to zoom &middot; double-click to reset &middot; space to play</div>
   </div>
 
-  <div class="eq">
-    <div id="eq-main"></div>
-    <div class="sub" id="eq-sub"></div>
+  <div class="top">
+    <div class="values" id="values"></div>
+    <div class="eq">
+      <div id="eq-main"></div>
+      <div class="sub" id="eq-sub"></div>
+    </div>
   </div>
+
+  <div id="canvas"></div>
 
   <div class="legend" id="legend"></div>
+
+  <div class="transport">
+    <button class="btn" id="play">Pause</button>
+    <div>
+      <div class="row"><label for="s-t"><span>time, t / T</span><output id="o-t">0.00</output></label></div>
+      <input id="s-t" type="range" min="0" max="1" step="0.001" value="0">
+    </div>
+    <div class="wide" id="bar-wave">
+      <div class="row"><label for="s-probe"><span>marked point, s along k</span><output id="o-probe"></output></label></div>
+      <input id="s-probe" type="range" min="-4" max="4" step="0.05" value="0">
+    </div>
+    <div class="wide" id="bar-complex" hidden>
+      <div class="row"><label for="s-x0"><span>marked point, x&#x2080;</span><output id="o-x0"></output></label></div>
+      <input id="s-x0" type="range" min="-4" max="4" step="0.05" value="0">
+    </div>
+  </div>
 </div>
 
 <aside>
   <div class="title">
     <h1>Electromagnetic plane wave</h1>
-    <p>The field in 3D, and what its complex form means in EM and in QM.</p>
+    <p id="lead"></p>
   </div>
 
-  <div class="transport">
-    <button class="btn" id="play">Pause</button>
-    <div class="row" style="margin:0">
-      <label><span>t / T</span><output id="o-t">0.00</output></label>
-      <input id="s-t" type="range" min="0" max="1" step="0.001" value="0">
+  <div class="lesson">
+    <div class="try" id="try-wave" role="group" aria-label="Try this">
+      <span>Try this</span>
+      <button class="btn" type="button">Both at a peak</button>
+      <button class="btn" type="button">Both at zero</button>
+      <button class="btn" type="button">Look along k</button>
+      <button class="btn" type="button">Whole planes</button>
     </div>
-    <span></span>
-    <div class="row" style="margin:0">
-      <label><span>speed</span><output id="o-speed">1.0&times;</output></label>
-      <input id="s-speed" type="range" min="0.1" max="2.5" step="0.05" value="1">
+    <div class="try" id="try-complex" role="group" aria-label="Try this" hidden>
+      <span>Try this</span>
+      <button class="btn" type="button">Real part at a peak</button>
+      <button class="btn" type="button">Real part at zero</button>
+      <button class="btn" type="button">Short wave, light</button>
+      <button class="btn" type="button">Short wave, particle</button>
     </div>
+    <p class="notice" id="notice" aria-live="polite"></p>
   </div>
 
   <div class="scroll">
@@ -213,37 +245,34 @@
         <label><span>initial phase &alpha;</span><output id="o-alpha"></output></label>
         <input id="s-alpha" type="range" min="0" max="6.2832" step="0.01" value="0">
       </div>
+      <div class="row">
+        <label for="s-speed"><span>playback speed</span><output id="o-speed">1.0&times;</output></label>
+        <input id="s-speed" type="range" min="0.1" max="2.5" step="0.05" value="1">
+      </div>
     </section>
 
     <!-- plane-wave view -->
     <div id="ctl-wave">
       <section>
-        <h2><span>Direction of <span style="text-transform:none">k</span></span> <button class="btn small" id="snap">along +x</button></h2>
+        <h2><span>Direction of k</span> <button class="btn small" id="snap">along +x</button></h2>
         <div class="row">
           <label><span>azimuth &phi;</span><output id="o-phi"></output></label>
-          <input id="s-phi" type="range" min="-180" max="180" step="1" value="25">
+          <input id="s-phi" type="range" min="-180" max="180" step="1" value="0">
         </div>
         <div class="row">
           <label><span>elevation &theta;</span><output id="o-theta"></output></label>
-          <input id="s-theta" type="range" min="-75" max="75" step="1" value="18">
+          <input id="s-theta" type="range" min="-75" max="75" step="1" value="0">
         </div>
-      </section>
-
-      <section>
-        <h2>Probe plane</h2>
-        <div class="row">
-          <label><span>position along k&#x302;, s</span><output id="o-probe"></output></label>
-          <input id="s-probe" type="range" min="-4" max="4" step="0.05" value="0">
-        </div>
-        <p class="note" id="note-probe"></p>
       </section>
 
       <section>
         <h2>Layers</h2>
-        <label class="check"><input type="checkbox" id="c-planes" checked><span class="sw" style="background:var(--e)"></span>Crests and troughs</label>
-        <label class="check"><input type="checkbox" id="c-grid" checked><span class="sw" style="background:var(--text)"></span>Field on the probe plane</label>
+        <label class="check"><input type="checkbox" id="c-planes"><span class="sw" style="background:var(--e)"></span>Crest and trough planes of E</label>
+        <label class="check"><input type="checkbox" id="c-grid"><span class="sw" style="background:var(--text)"></span>E all over the marked plane</label>
         <label class="check"><input type="checkbox" id="c-ray" checked><span class="sw" style="background:var(--e)"></span>E along one ray</label>
-        <label class="check"><input type="checkbox" id="c-b"><span class="sw" style="background:var(--b)"></span>B along the same ray <span class="tex" id="tex-b"></span></label>
+        <label class="check"><input type="checkbox" id="c-b" checked><span class="sw" style="background:var(--b)"></span>B along the same ray <span class="tex" id="tex-b"></span></label>
+        <p class="note" id="note-probe"></p>
+        <p class="note">B is drawn as long as E. In SI units its size is E/c; here c = 1.</p>
       </section>
     </div>
 
@@ -260,10 +289,6 @@
 
       <section>
         <h2>Phasor</h2>
-        <div class="row">
-          <label><span>position x&#x2080;</span><output id="o-x0"></output></label>
-          <input id="s-x0" type="range" min="-4" max="4" step="0.05" value="0">
-        </div>
         <p class="note" id="note-phasor"></p>
       </section>
 
@@ -300,8 +325,8 @@ function main() {
     speed: 1,
     phase: 0,          // omega * t, kept in [0, 2pi): no jump when it wraps
     lambda: 3, alpha: 0,
-    phi: 25, theta: 18, probe: 0,
-    planes: true, grid: true, ray: true, bfield: false,
+    phi: 0, theta: 0, probe: 0,
+    planes: false, grid: false, ray: true, bfield: true,
     disp: 'em',        // 'em': omega = c k (c = 1);  'qm': omega = k^2/2 (hbar = m = 1)
     x0: 0
   };
@@ -321,10 +346,12 @@ function main() {
   scene.add(new THREE.AmbientLight(0xffffff, 0.75));
   const sun = new THREE.DirectionalLight(0xffffff, 0.55); sun.position.set(6, 10, 8); scene.add(sun);
 
-  const VIEWS = { wave: [0.70, 1.10, 14], complex: [0.55, 1.20, 13] };
-  const orb = { th: 0.7, ph: 1.1, r: 14, tth: 0.7, tph: 1.1, tr: 14 };
-  function resetCamera() { [orb.tth, orb.tph, orb.tr] = VIEWS[S.view]; }
-  resetCamera(); orb.th = orb.tth; orb.ph = orb.tph; orb.r = orb.tr;
+  const VIEWS = { wave: [0.5, 1.2, 10, 1.7], complex: [0.55, 1.20, 12.5, 1.3], along: [Math.PI / 2, Math.PI / 2, 12, 1.1], planes: [0.7, 1.1, 13, 1.3] };
+  const orb = {};
+  let lastCam = '';
+  function resetCamera() { look(S.view); lastCam = S.view; }
+  function look(name) { [orb.tth, orb.tph, orb.tr, orb.fit] = VIEWS[name]; orb.th = Math.atan2(Math.sin(orb.th - orb.tth), Math.cos(orb.th - orb.tth)) + orb.tth; }   // turn the short way round
+  orb.th = 0; resetCamera(); orb.th = orb.tth; orb.ph = orb.tph; orb.r = orb.tr;
 
   const el = renderer.domElement;
   const pointers = new Map();
@@ -337,7 +364,7 @@ function main() {
     const [px, py] = pointers.get(e.pointerId);
     pointers.set(e.pointerId, [e.clientX, e.clientY]);
     if (pointers.size === 1) {
-      orb.tth -= (e.clientX - px) * 0.007;
+      orb.tth -= (e.clientX - px) * 0.007; lastCam = 'turned';
       orb.tph = Math.min(Math.PI - 0.12, Math.max(0.12, orb.tph - (e.clientY - py) * 0.007));
     } else if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
@@ -348,24 +375,38 @@ function main() {
   });
   el.addEventListener('wheel', e => { e.preventDefault(); orb.tr = Math.min(28, Math.max(5, orb.tr + e.deltaY * 0.01)); }, { passive: false });
   el.addEventListener('dblclick', resetCamera);
+  el.tabIndex = 0; el.setAttribute('role', 'img');
+  el.addEventListener('keydown', e => {   // the same moves from the keyboard
+    const d = { ArrowLeft: [-0.1, 0, 0], ArrowRight: [0.1, 0, 0], ArrowUp: [0, -0.1, 0], ArrowDown: [0, 0.1, 0], '+': [0, 0, -1], '=': [0, 0, -1], '-': [0, 0, 1] }[e.key];
+    if (!d || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault(); lastCam = 'turned'; orb.tth += d[0]; orb.tph = Math.min(Math.PI - 0.12, Math.max(0.12, orb.tph + d[1])); orb.tr = Math.min(28, Math.max(5, orb.tr + d[2]));
+  });
 
+  const centre = new THREE.Vector3(), toCamera = new THREE.Vector3(0, 0, 1);
   function stepCamera() {
-    orb.th += (orb.tth - orb.th) * 0.14; orb.ph += (orb.tph - orb.ph) * 0.14; orb.r += (orb.tr - orb.r) * 0.14;
-    camera.position.set(orb.r * Math.sin(orb.ph) * Math.sin(orb.th), orb.r * Math.cos(orb.ph), orb.r * Math.sin(orb.ph) * Math.cos(orb.th));
-    camera.lookAt(0, 0, 0);
+    const a = reduceMotion ? 1 : 0.14;
+    orb.th += (orb.tth - orb.th) * a; orb.ph += (orb.tph - orb.ph) * a; orb.r += (orb.tr - orb.r) * a;
+    const up = S.view === 'wave' ? 0.6 * basis().k.y ** 2 : 0;
+    const r = orb.r * Math.max(1 + up, orb.fit / camera.aspect);   // a narrow picture or a steep k steps back, so the wave still fits
+    // look at the middle of what is drawn: the wave plus its k arrow, or the spiral plus its floor
+    if (S.view === 'wave') centre.copy(basis().k).multiplyScalar(0.6); else centre.set(0, -0.4, 0);
+    toCamera.set(Math.sin(orb.ph) * Math.sin(orb.th), Math.cos(orb.ph), Math.sin(orb.ph) * Math.cos(orb.th));
+    camera.position.copy(centre).addScaledVector(toCamera, r); camera.lookAt(centre);
   }
 
   // ---------------- helpers ----------------
-  function label(text, color, h = 0.024) {
+  const labels = [];   // sized in screen pixels, so they stay readable on a phone
+  function sizeLabels() { const f = 2 * Math.tan(THREE.MathUtils.degToRad(21)) / host.clientHeight * (host.clientWidth < 500 ? 0.8 : 1); for (const { s, px, ratio } of labels) s.scale.set(px * f * ratio, px * f, 1); }
+  function label(text, color, px = 20) {
     const pad = 8, fs = 64;
     const c = document.createElement('canvas'), g = c.getContext('2d');
-    g.font = `italic 500 ${fs}px "IBM Plex Mono", monospace`;
+    g.font = `500 ${fs}px "IBM Plex Sans", sans-serif`;
     c.width = Math.ceil(g.measureText(text).width) + pad * 2; c.height = fs + pad * 2;
-    g.font = `italic 500 ${fs}px "IBM Plex Mono", monospace`;
-    g.fillStyle = color; g.textBaseline = 'middle'; g.fillText(text, pad, c.height / 2);
+    g.font = `500 ${fs}px "IBM Plex Sans", sans-serif`;
+    g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 14; g.strokeStyle = hex(COL.bg); g.strokeText(text, pad, c.height / 2); g.fillStyle = color; g.fillText(text, pad, c.height / 2);
     const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter;
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true, sizeAttenuation: false }));
-    s.scale.set(h * c.width / c.height, h, 1);
+    labels.push({ s, px, ratio: c.width / c.height });
     return s;
   }
 
@@ -400,24 +441,52 @@ function main() {
   }
   function commit(ln) { ln.g.attributes.position.needsUpdate = true; if (ln.dashed) ln.l.computeLineDistances(); }
 
-  function axes(parent, names, colors, len = 5) {
-    [[1, 0, 0], [0, 1, 0], [0, 0, 1]].forEach((v, i) => {
+  // a curve with real thickness: WebGL lines are always one pixel wide
+  const SIDES = 6;
+  function tube(color, n, radius) {
+    const pos = new Float32Array(n * SIDES * 3), idx = [], g = new THREE.BufferGeometry();
+    for (let i = 0; i + 1 < n; i++) for (let j = 0; j < SIDES; j++) { const a = i * SIDES + j, b = i * SIDES + (j + 1) % SIDES; idx.push(a, b, a + SIDES, b, b + SIDES, a + SIDES); }
+    g.setIndex(idx); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const l = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })); l.frustumCulled = false;
+    const t = new THREE.Vector3(), u = new THREE.Vector3(), v = new THREE.Vector3();
+    // pts: flat list of points; side: a direction never parallel to the curve
+    return { l, set(pts, side) {
+      for (let i = 0; i < n; i++) {
+        const a = 3 * Math.max(0, i - 1), b = 3 * Math.min(n - 1, i + 1);
+        t.set(pts[b] - pts[a], pts[b + 1] - pts[a + 1], pts[b + 2] - pts[a + 2]).normalize(); u.crossVectors(t, side).normalize(); v.crossVectors(t, u);
+        for (let j = 0; j < SIDES; j++) { const c = radius * Math.cos(TAU * j / SIDES), s = radius * Math.sin(TAU * j / SIDES), o = 3 * (i * SIDES + j); pos[o] = pts[3 * i] + c * u.x + s * v.x; pos[o + 1] = pts[3 * i + 1] + c * u.y + s * v.y; pos[o + 2] = pts[3 * i + 2] + c * u.z + s * v.z; }
+      }
+      g.attributes.position.needsUpdate = true;
+    } };
+  }
+  // the area between the axis and a curve
+  function sheet(color, n) {
+    const pos = new Float32Array(n * 6), idx = [], g = new THREE.BufferGeometry();
+    for (let i = 0; i + 1 < n; i++) idx.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
+    g.setIndex(idx); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const l = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.17, side: THREE.DoubleSide, depthWrite: false })); l.frustumCulled = false;
+    return { l, pos, g };
+  }
+
+  function axes(parent, names, colors, lens) {
+    return [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((v, i) => {
+      const len = lens[i];
       const d = new THREE.Vector3(...v);
       const ln = line(colors[i], 2, { opacity: 0.5 });
       ln.pos.set([-d.x * len, -d.y * len, -d.z * len, d.x * len, d.y * len, d.z * len]); commit(ln);
       parent.add(ln.l);
       const lb = label(names[i], hex(colors[i]));
-      lb.position.copy(d).multiplyScalar(len + 0.4); parent.add(lb);
+      lb.position.copy(d).multiplyScalar(len + 0.4); parent.add(lb); return lb;
     });
   }
 
   // ---------------- plane-wave view ----------------
   const W = new THREE.Group(); scene.add(W);
-  axes(W, ['x', 'y', 'z'], [COL.faint, COL.faint, COL.faint]);
+  const xLabel = axes(W, ['x', 'y', 'z'], [COL.faint, COL.faint, COL.faint], [5, 2.7, 2.7])[0];
 
   const kArrow = arrow(COL.amber, 0.045); W.add(kArrow);
-  const kLabel = label("k", hex(COL.amber), 0.032); W.add(kLabel);
-  const kAxis = line(COL.amber, 2, { opacity: 0.3, dashed: true }); W.add(kAxis.l);
+  const kLabel = label("k", hex(COL.amber), 32); W.add(kLabel);
+  const kAxis = line(COL.amber, 2, { opacity: 0.9 }); W.add(kAxis.l);
 
   const PL = 4.4, NPL = 18;
   const planeG = new THREE.PlaneGeometry(PL, PL), planeEdge = new THREE.EdgesGeometry(planeG);
@@ -439,34 +508,54 @@ function main() {
   probe.add(probeFrame);
   const gridArrows = [];
   for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
-    const a = arrow(COL.e, 0.028); probe.add(a);
-    gridArrows.push({ a, u: -1.7 + i * 0.85, v: -1.7 + j * 0.85 });
+    const a = arrow(COL.e, 0.028); a.visible = false; probe.add(a);
+    gridArrows.push({ a, u: (i - 2) * 0.85, v: (j - 2) * 0.85 });
   }
 
-  const NR = 160, NA = 25, HALF = 4.6, AMP = 1.4;   // c = 1, so |B| = |E| and both get the same amplitude
+  const NR = 160, NA = 25, HALF = 4.6, amp = () => S.grid ? 0.68 : 1.4;   // c = 1, so |B| = |E| and both get the same amplitude
   const rayE = new THREE.Group(), rayB = new THREE.Group(); W.add(rayE, rayB);
-  const eCurve = line(COL.e, NR), bCurve = line(COL.b, NR); rayE.add(eCurve.l); rayB.add(bCurve.l);
+  const eCurve = tube(COL.e, NR, 0.035), bCurve = tube(COL.b, NR, 0.035), eArea = sheet(COL.e, NR), bArea = sheet(COL.b, NR);
+  rayE.add(eCurve.l, eArea.l); rayB.add(bCurve.l, bArea.l);
   const eArr = [], bArr = [];
-  for (let i = 0; i < NA; i++) { const a = arrow(COL.e, 0.022); rayE.add(a); eArr.push(a); const b = arrow(COL.b, 0.022); rayB.add(b); bArr.push(b); }
+  for (let i = 0; i < NA; i++) { const a = arrow(COL.e, 0.012); rayE.add(a); eArr.push(a); const b = arrow(COL.b, 0.012); rayB.add(b); bArr.push(b); }
 
-  const Zv = new THREE.Vector3(0, 0, 1), Yv = new THREE.Vector3(0, 1, 0), Xv = new THREE.Vector3(1, 0, 0);
+  // the marked point: thick E and B arrows, their right angle, and a dot on the axis
+  const mark = new THREE.Group(); W.add(mark);
+  const markE = arrow(COL.e, 0.055), markB = arrow(COL.b, 0.055), corner = tube(COL.text, 3, 0.022);
+  const markDot = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), new THREE.MeshBasicMaterial({ color: COL.text }));
+  const eLabel = label('E', hex(COL.e), 32), bLabel = label('B', hex(COL.b), 32), zeroLabel = label('E = 0 and B = 0', hex(COL.text), 24);
+  mark.add(markE, markB, corner.l, markDot, eLabel, bLabel, zeroLabel);
+  const fieldAt = s => Math.cos(kOf() * s - S.phase + S.alpha);
+  function drawMark(kh, eh, bh) {
+    const v = fieldAt(S.probe), A = amp(), c = _c.copy(kh).multiplyScalar(S.probe), sg = Math.sign(v) || 1, some = Math.abs(v) >= 0.005;
+    markDot.position.copy(c); setArrow(markE, c, eh, A * v); setArrow(markB, c, bh, A * v);
+    if (!some) markE.visible = markB.visible = false;
+    eLabel.visible = bLabel.visible = some; zeroLabel.visible = !some;
+    eLabel.position.copy(c).addScaledVector(eh, S.grid ? A * v * 0.6 : A * v + sg * 0.36).addScaledVector(bh, S.grid ? -0.25 : 0); bLabel.position.copy(c).addScaledVector(bh, A * v + sg * 0.4); zeroLabel.position.copy(c).addScaledVector(eh, 0.55);
+    corner.l.visible = Math.abs(v) > 0.3;
+    const q = 0.21 * A * sg, p = (a, b) => [c.x + eh.x * a + bh.x * b, c.y + eh.y * a + bh.y * b, c.z + eh.z * a + bh.z * b];
+    corner.set([...p(q, 0), ...p(q, q), ...p(0, q)], kh);
+  }
+
+  const Zv = new THREE.Vector3(0, 0, 1), Yv = new THREE.Vector3(0, 1, 0);
   function basis() {
     const p = THREE.MathUtils.degToRad(S.phi), t = THREE.MathUtils.degToRad(S.theta);
     const k = new THREE.Vector3(Math.cos(t) * Math.cos(p), Math.sin(t), Math.cos(t) * Math.sin(p));
-    const ref = Math.abs(k.y) < 0.95 ? Yv : Xv;
-    const tmp = new THREE.Vector3().crossVectors(k, ref).normalize();
+    const tmp = new THREE.Vector3().crossVectors(k, Yv).normalize();   // the slider stops at 75 degrees, so k never reaches y
     const e = new THREE.Vector3().crossVectors(tmp, k).normalize();
     const b = new THREE.Vector3().crossVectors(k, e).normalize();   // k x E points along B
     return { k, e, b };
   }
 
-  const _o = new THREE.Vector3(), _c = new THREE.Vector3();
+  const _o = new THREE.Vector3(), _c = new THREE.Vector3(), _pts = new Float32Array(NR * 3);
   function drawWave() {
-    const k = kOf(), wt = S.phase, { k: kh, e: eh, b: bh } = basis();
+    const k = kOf(), wt = S.phase, A = amp(), { k: kh, e: eh, b: bh } = basis();
     const L = Math.min(3.2, Math.max(1.2, k));
-    setArrow(kArrow, _o.set(0, 0, 0), kh, L);
-    kLabel.position.copy(kh).multiplyScalar(L + 0.4);
-    kAxis.pos.set([-kh.x * 5, -kh.y * 5, -kh.z * 5, kh.x * 5, kh.y * 5, kh.z * 5]); commit(kAxis);
+    setArrow(kArrow, _o.copy(kh).multiplyScalar(HALF), kh, L * 0.45);   // at the front of the wave; still longer for larger k
+    // beside the tip, so it is still readable when k points straight at you
+    kLabel.position.copy(kh).multiplyScalar(HALF + L * 0.45 + 0.1).addScaledVector(eh, -0.35).addScaledVector(bh, -0.4);
+    xLabel.visible = Math.abs(kh.x) < 0.97;
+    kAxis.pos.set([-kh.x * 5, -kh.y * 5, -kh.z * 5, kh.x * HALF, kh.y * HALF, kh.z * HALF]); commit(kAxis);
     const q = new THREE.Quaternion().setFromUnitVectors(Zv, kh);
 
     planesG.visible = S.planes;
@@ -486,29 +575,31 @@ function main() {
     if (S.grid) {
       _c.copy(kh).multiplyScalar(S.probe);
       probeFrame.position.copy(_c); probeFrame.quaternion.copy(q);
-      const v = 1.1 * Math.cos(k * S.probe - wt + S.alpha);
-      for (const g of gridArrows) setArrow(g.a, _o.copy(_c).addScaledVector(eh, g.u).addScaledVector(bh, g.v), eh, v);
+      const v = amp() * Math.cos(k * S.probe - wt + S.alpha);
+      for (const g of gridArrows) if (g.u || g.v) setArrow(g.a, _o.copy(_c).addScaledVector(eh, g.u).addScaledVector(bh, g.v), eh, v);
     }
 
-    const ray = (grp, curve, arrs, dir, show) => {
+    drawMark(kh, eh, bh);
+    const ray = (grp, curve, area, arrs, dir, side, show) => {
       grp.visible = show; if (!show) return;
       for (let i = 0; i < NR; i++) {
-        const s = -HALF + 2 * HALF * i / (NR - 1), v = AMP * Math.cos(k * s - wt + S.alpha);
-        curve.pos[3 * i] = kh.x * s + dir.x * v; curve.pos[3 * i + 1] = kh.y * s + dir.y * v; curve.pos[3 * i + 2] = kh.z * s + dir.z * v;
+        const s = -HALF + 2 * HALF * i / (NR - 1), v = A * Math.cos(k * s - wt + S.alpha);
+        _pts[3 * i] = kh.x * s + dir.x * v; _pts[3 * i + 1] = kh.y * s + dir.y * v; _pts[3 * i + 2] = kh.z * s + dir.z * v;
+        area.pos.set([kh.x * s, kh.y * s, kh.z * s, _pts[3 * i], _pts[3 * i + 1], _pts[3 * i + 2]], 6 * i);
       }
-      commit(curve);
+      curve.set(_pts, side); area.g.attributes.position.needsUpdate = true;
       arrs.forEach((a, i) => {
         const s = -HALF + 2 * HALF * i / (NA - 1);
-        setArrow(a, _o.copy(kh).multiplyScalar(s), dir, AMP * Math.cos(k * s - wt + S.alpha));
+        setArrow(a, _o.copy(kh).multiplyScalar(s), dir, A * Math.cos(k * s - wt + S.alpha));
       });
     };
-    ray(rayE, eCurve, eArr, eh, S.ray);
-    ray(rayB, bCurve, bArr, bh, S.bfield);
+    ray(rayE, eCurve, eArea, eArr, eh, bh, S.ray);
+    ray(rayB, bCurve, bArea, bArr, bh, eh, S.bfield);
   }
 
   // ---------------- complex-form view ----------------
   const X = new THREE.Group(); X.visible = false; scene.add(X);
-  axes(X, ['x', 'Re ψ', 'Im ψ'], [COL.faint, COL.e, COL.muted], 3.4);
+  axes(X, ['x', 'Re ψ', 'Im ψ'], [COL.faint, COL.e, COL.muted], [5, 2.6, 3.4]);
 
   const R = 1.45, WALL = -2.4, NH = 200, NHA = 28;
   const wallRe = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(9.4, 3.4)), new THREE.LineBasicMaterial({ color: COL.e, transparent: true, opacity: 0.25 }));
@@ -516,8 +607,9 @@ function main() {
   const wallIm = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(9.4, 3.4)), new THREE.LineBasicMaterial({ color: COL.muted, transparent: true, opacity: 0.2 }));
   wallIm.rotation.x = Math.PI / 2; wallIm.position.y = WALL; X.add(wallIm);
 
-  const helix = line(COL.text, NH), reC = line(COL.e, NH), imC = line(COL.muted, NH, { dashed: true });
+  const helix = tube(COL.text, NH, 0.028), reC = tube(COL.e, NH, 0.028), imC = line(COL.muted, NH, { dashed: true });
   X.add(helix.l, reC.l, imC.l);
+  const hPts = new Float32Array(NH * 3), rPts = new Float32Array(NH * 3);
   const spokes = [];
   for (let i = 0; i < NHA; i++) { const a = arrow(COL.faint, 0.016); X.add(a); spokes.push(a); }
 
@@ -528,15 +620,15 @@ function main() {
   const phArrow = arrow(COL.amber, 0.04); ph.add(phArrow);
   const drop = line(COL.e, 2, { dashed: true, opacity: 0.9 }); ph.add(drop.l);
   const dot = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 12), new THREE.MeshBasicMaterial({ color: COL.e })); ph.add(dot);
-  const phLabel = label("|ψ| = 1", hex(COL.amber), 0.024); phLabel.position.set(0, R + 0.45, 0); ph.add(phLabel);
+  const phLabel = label("|ψ| = 1", hex(COL.amber), 24); phLabel.position.set(0, R + 0.45, 0); ph.add(phLabel);
 
   function drawComplex() {
     const k = kOf(), wt = S.phase;
     for (let i = 0; i < NH; i++) {
       const x = -HALF + 2 * HALF * i / (NH - 1), p = k * x - wt + S.alpha, re = R * Math.cos(p), im = R * Math.sin(p);
-      helix.pos.set([x, re, im], 3 * i); reC.pos.set([x, re, WALL], 3 * i); imC.pos.set([x, WALL, im], 3 * i);
+      hPts.set([x, re, im], 3 * i); rPts.set([x, re, WALL], 3 * i); imC.pos.set([x, WALL, im], 3 * i);
     }
-    commit(helix); commit(reC); commit(imC);
+    helix.set(hPts, _c.set(1, 0, 0)); reC.set(rPts, _c.set(0, 0, 1)); commit(imC);
     spokes.forEach((a, i) => {
       const x = -HALF + 2 * HALF * i / (NHA - 1), p = k * x - wt + S.alpha;
       setArrow(a, _o.set(x, 0, 0), _c.set(0, Math.cos(p), Math.sin(p)), R);
@@ -551,6 +643,8 @@ function main() {
   // ---------------- text: equation, legend, notes ----------------
   const $ = id => document.getElementById(id);
   const f2 = v => v.toFixed(2);
+  const SLIDERS = [['s-lambda', 'lambda'], ['s-alpha', 'alpha'], ['s-phi', 'phi'], ['s-theta', 'theta'], ['s-probe', 'probe'], ['s-x0', 'x0']];
+  const CHECKS = [['c-planes', 'planes'], ['c-grid', 'grid'], ['c-ray', 'ray'], ['c-b', 'bfield']];
   const sw = (c, dashed) => `<i style="background:${dashed ? 'none' : c};${dashed ? `border-top:2px dashed ${c};height:0` : ''}"></i>`;
 
   function refreshText() {
@@ -559,11 +653,9 @@ function main() {
       const { k: kh } = basis();
       tex(String.raw`\vec E(\vec r,t)=\vec E_0\cos\!\left(\vec k\cdot\vec r-\omega t+\alpha\right)`, $('eq-main'));
       $('eq-sub').innerHTML = `<span>k = (${f2(kh.x * k)}, ${f2(kh.y * k)}, ${f2(kh.z * k)})</span><span>|k| = ${f2(k)}</span><span>ω = c|k| = ${f2(w)}</span>`;
-      $('legend').innerHTML =
-        `<span>${sw(hex(COL.amber))}k, direction of travel</span>` +
-        `<span>${sw(hex(COL.e))}E, and crest planes</span>` +
-        `<span>${sw(hex(COL.muted))}trough planes</span>` +
-        (S.bfield ? `<span>${sw(hex(COL.b))}B</span>` : '');
+      const item = (c, t) => `<span>${sw(hex(c))}${t}</span>`;
+      $('legend').innerHTML = item(COL.amber, 'k, the direction of travel') + item(COL.e, 'E, electric field') + item(COL.b, 'B, magnetic field') +
+        (S.planes ? item(COL.e, 'crest planes') + item(COL.muted, 'trough planes') : '');
     } else {
       tex(String.raw`\psi(x,t)=e^{i(kx-\omega t+\alpha)}=\textcolor{${hex(COL.e)}}{\cos\Phi}+i\sin\Phi`, $('eq-main'));
       $('eq-sub').innerHTML = `<span>k = ${f2(k)}</span><span>ω = ${f2(w)}</span><span>v<sub>phase</sub> = ω/k = ${f2(w / k)}</span>`;
@@ -571,7 +663,7 @@ function main() {
         `<span>${sw(hex(COL.text))}ψ, the helix</span>` +
         `<span>${sw(hex(COL.e))}Re ψ</span>` +
         `<span>${sw(hex(COL.muted), true)}Im ψ</span>` +
-        `<span>${sw(hex(COL.amber))}phasor at x₀</span>`;
+        `<span>${sw(hex(COL.amber))}phasor: ψ at x₀</span>`;
     }
     $('o-lambda').textContent = `${f2(S.lambda)}  ·  k = ${f2(k)}`;
     $('o-alpha').textContent = `${f2(S.alpha)} rad`;
@@ -585,7 +677,7 @@ function main() {
     tex(String.raw`\vec B=\tfrac1c\,\hat k\times\vec E`, $('tex-b'));
     $('note-probe').innerHTML = '';
     const n1 = document.createElement('span'); tex(String.raw`\vec k\cdot\vec r=\text{const}`, n1);
-    $('note-probe').append('Every arrow on the plane is the same: the field is uniform on each plane ', n1, ', hence the name.');
+    $('note-probe').append('The field has one value all over each plane ', n1, ', hence the name plane wave.');
     setDispNote();
     const n3 = document.createElement('span'); tex(String.raw`|\psi(x_0,t)|=1`, n3);
     $('note-phasor').append('The phasor turns, but its length stays ', n3, '. Only its shadow on the Re wall goes up and down.');
@@ -597,13 +689,68 @@ function main() {
     else { tex(String.raw`\omega=\frac{\hbar k^2}{2m}`, a); n.append(a, ' (here ħ = m = 1): the phase speed ω/k = k/2 depends on the wavelength.'); }
   }
 
+  // what to notice: worked out from what is on screen, so it is true for every setting
+  const pct = v => Math.round(Math.abs(v) * 100);
+  function noticeText() {
+    if (S.view === 'wave') {
+      const { k: kh } = basis(), v = fieldAt(S.probe), facing = toCamera.dot(kh);
+      if (Math.abs(facing) > 0.97) return ['Seen along k, E and B make a right angle.', `The wave is travelling ${facing > 0 ? 'towards' : 'away from'} you. Curl the fingers of your right hand from E to B, and your thumb points along k.`];
+      if ((S.planes || S.grid) && !S.ray && !S.bfield) return ['The field is the same all over each plane.', (S.grid ? 'Every red arrow on the white square is equal. ' : '') + (S.planes ? 'Red squares are crests of E and grey squares are troughs. ' : '') + 'The planes go on for ever sideways. This is called a plane wave.'];
+      if (S.playing) return ['E and B rise and fall together.', 'Watch the marked point. Both arrows grow, shrink and pass zero at the same moments, while the wave moves along k. Pause to compare the two values.'];
+      if (Math.abs(v) >= 0.995) return ['E and B peak together.', 'At the marked point both fields are at their largest. They are at right angles to each other and to k, the direction of travel. Where E is zero, what is B?'];
+      if (Math.abs(v) < 0.005) return ['E and B are zero together.', 'They do not take turns. Both vanish at the marked point, and a quarter of a wavelength further on both are at a peak again. This is called being in phase.'];
+      return ['E and B are in step everywhere.', `At the marked point both are at ${pct(v)}% of their peak. Move the point: the two percentages are always equal. This is called being in phase.`];
+    }
+    const k = kOf(), w = omegaOf(k), re = Math.cos(k * S.x0 - S.phase + S.alpha), qm = S.disp === 'qm';
+    if (S.playing) return qm
+      ? ['For a free particle, short waves move faster.', `Here the crests move at ω/k = ${f2(w / k)}. Change the wavelength and this speed changes. This is called dispersion.`]
+      : ['For light, every wavelength moves at the same speed.', `Here the crests move at ω/k = ${f2(w / k)}, which is c. Change the wavelength and the speed stays the same.`];
+    if (Math.abs(re) < 0.005) return ['The real part is zero, but ψ is not.', 'The amber arrow still has length 1. It points along Im ψ, so its shadow on the red wall is zero. For light only the shadow is the field; for a quantum particle the whole arrow is ψ.'];
+    if (Math.abs(re) >= 0.995) return ['The red curve is the shadow of the spiral.', 'At the marked point the amber arrow lies along Re ψ, so its shadow is at full height. When the shadow is zero, is ψ zero too?'];
+    return ['The arrow turns, but its length stays 1.', `Its shadow, the real part, is ${minus(f2(re))} at the marked point. Move the point and only the direction of the arrow changes.`];
+  }
+  const minus = t => (+t === 0 ? t.replace('-', '') : t).replace('-', '−');
+  function setHTML(id, html) { if ($(id).dataset.is !== html) { $(id).dataset.is = html; $(id).innerHTML = html; } }
+  function showState() {
+    const [title, body] = noticeText(); setHTML('notice', `<b>${title}</b>${body}`);
+    el.setAttribute('aria-label', `${S.view === 'wave' ? 'Electromagnetic wave in 3D' : 'Complex wave in 3D'}. ${title} Arrow keys turn the view.`);
+    if (S.view === 'wave') {
+      const v = minus(f2(fieldAt(S.probe)));
+      setHTML('values', `<span style="color:var(--e)">E = ${v} E₀</span><span style="color:var(--b)">B = ${v} E₀/c</span><small>at the marked point</small>`);
+    } else {
+      const p = kOf() * S.x0 - S.phase + S.alpha;
+      setHTML('values', `<span style="color:var(--e)">Re ψ = ${minus(f2(Math.cos(p)))}</span><span style="color:var(--muted)">Im ψ = ${minus(f2(Math.sin(p)))}</span><span style="color:var(--amber)">|ψ| = 1.00</span><small>at the marked point</small>`);
+    }
+    TRY[S.view].forEach((t, i) => { const on = String(pressed(t)), b = tryBtns[S.view][i]; if (b.getAttribute('aria-pressed') !== on) b.setAttribute('aria-pressed', on); });
+  }
+
+  // ---------------- try this ----------------
+  const WAVE = { lambda: 3, alpha: 0, phi: 0, theta: 0, probe: 0, phase: 0, planes: false, grid: false, ray: true, bfield: true, playing: false }, CPLX = { lambda: 3, alpha: 0, x0: 0, phase: 0, disp: 'em', playing: false };
+  const TRY = {
+    wave: [{ cam: 'wave' }, { cam: 'wave', probe: 0.75 }, { cam: 'along', probe: 3 }, { cam: 'planes', planes: true, grid: true, ray: false, bfield: false }].map(t => ({ ...WAVE, ...t })),
+    complex: [{}, { x0: 0.75 }, { lambda: 1.5, playing: true }, { lambda: 1.5, disp: 'qm', playing: true }].map(t => ({ cam: 'complex', ...CPLX, ...t }))
+  };
+  const tryBtns = { wave: [...document.querySelectorAll('#try-wave button')], complex: [...document.querySelectorAll('#try-complex button')] };
+  // a button stays pressed while the picture still shows what it set up
+  const pressed = t => Object.keys(t).every(k => k === 'cam' ? t.cam !== 'along' && lastCam !== 'along' || t.cam === lastCam : k === 'phase' ? t.playing || Math.abs(S.phase - t.phase) < 1e-3 : S[k] === t[k]);
+  function pick(t) {
+    const { cam, playing, disp, ...rest } = t;
+    Object.assign(S, rest); if (disp) setDisp(disp);
+    for (const [id, key] of SLIDERS) $(id).value = S[key];
+    for (const [id, key] of CHECKS) $(id).checked = S[key];
+    $('s-t').value = S.phase / TAU;
+    look(cam); lastCam = cam; setPlaying(playing); refreshText();
+  }
+  for (const v of ['wave', 'complex']) tryBtns[v].forEach((b, i) => { b.onclick = () => pick(TRY[v][i]); });
+
   // ---------------- controls ----------------
   function setView(v) {
     S.view = v;
     W.visible = v === 'wave'; X.visible = v === 'complex';
+    $('lead').textContent = v === 'wave' ? 'Light is an electric field E and a magnetic field B travelling together along k.' : 'The same wave written as a spiral ψ, and what that means for light and for a quantum particle.';
     $('tab-wave').setAttribute('aria-selected', v === 'wave');
     $('tab-complex').setAttribute('aria-selected', v === 'complex');
-    $('ctl-wave').hidden = v !== 'wave'; $('ctl-complex').hidden = v !== 'complex';
+    for (const id of ['ctl', 'bar', 'try']) { $(id + '-wave').hidden = v !== 'wave'; $(id + '-complex').hidden = v !== 'complex'; }
     history.replaceState(null, '', v === 'complex' ? '#complex' : location.pathname + location.search);
     resetCamera(); refreshText();
   }
@@ -617,14 +764,12 @@ function main() {
   });
 
   const bind = (id, key, after) => $(id).addEventListener('input', e => { S[key] = parseFloat(e.target.value); after && after(); refreshText(); });
-  bind('s-lambda', 'lambda'); bind('s-alpha', 'alpha'); bind('s-phi', 'phi'); bind('s-theta', 'theta');
-  bind('s-probe', 'probe'); bind('s-x0', 'x0');
+  SLIDERS.forEach(([id, key]) => bind(id, key));
   bind('s-speed', 'speed', () => { $('o-speed').textContent = `${S.speed.toFixed(1)}×`; });
-  $('s-t').addEventListener('input', e => { S.phase = parseFloat(e.target.value) * TAU; });
+  $('s-t').addEventListener('input', e => { S.phase = parseFloat(e.target.value) * TAU; if (S.playing) setPlaying(false); });
   $('snap').onclick = () => { S.phi = 0; S.theta = 0; $('s-phi').value = 0; $('s-theta').value = 0; refreshText(); };
 
-  [['c-planes', 'planes'], ['c-grid', 'grid'], ['c-ray', 'ray'], ['c-b', 'bfield']]
-    .forEach(([id, key]) => $(id).addEventListener('change', e => { S[key] = e.target.checked; refreshText(); }));
+  CHECKS.forEach(([id, key]) => $(id).addEventListener('change', e => { S[key] = e.target.checked; refreshText(); }));
 
   function setDisp(d) {
     S.disp = d;
@@ -638,22 +783,26 @@ function main() {
   function resize() {
     const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
-    camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h, false);
+    camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h, false); sizeLabels(); drawn = '';
   }
   new ResizeObserver(resize).observe(host);
 
-  let last = performance.now();
+  let last = performance.now(), drawn = '';
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (S.playing) {
-      // one period T takes 2 s at speed 1, whatever lambda is
-      S.phase = (S.phase + dt * S.speed * Math.PI) % TAU;
+      // omega sets the pace, so on screen the crests really move at omega / k (2 s a period for lambda = 3)
+      S.phase = (S.phase + dt * S.speed * omegaOf(kOf()) * 1.5) % TAU;
       $('s-t').value = S.phase / TAU;
     }
     $('o-t').textContent = (S.phase / TAU).toFixed(2);
     stepCamera();
+    const shown = [orb.th.toFixed(4), orb.ph.toFixed(4), orb.r.toFixed(3), ...Object.values(S)].join();
+    if (shown === drawn) return;   // nothing moved: leave the picture as it is
+    drawn = shown;
     S.view === 'wave' ? drawWave() : drawComplex();
+    showState();
     renderer.render(scene, camera);
   }
 
@@ -663,8 +812,8 @@ function main() {
   resize();
   requestAnimationFrame(frame);
 }
-// the 3D labels are drawn on canvases, so Plex Mono must be loaded first
-Promise.all([document.fonts.load('italic 500 64px "IBM Plex Mono"'), document.fonts.ready]).finally(main);
+// the 3D labels are drawn on canvases, so Plex Sans must be loaded first
+Promise.all([document.fonts.load('500 64px "IBM Plex Sans"'), document.fonts.ready]).finally(main);
 </script>
 </body>
 </html>
