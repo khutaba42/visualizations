@@ -1,176 +1,194 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Discrete Distributions — Parameter Explorer</title>
+<title>Discrete Distributions</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Hebrew:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Source+Serif+4:ital,wght@0,300;0,400;0,600;1,300;1,400&display=swap');
-
+  :root {
+    color-scheme: dark;
+    --page: #0b0b10; --side: #111119; --box: #1b1c28; --line: #2c2e40; --edge: #6d7090;
+    --ink: #f3f3f8; --soft: #c9c9d6; --dim: #a3a3b8;
+    --bar: #5f79de; --blue: #93a8ff; --mean: #fbbf24; --pois: #34d399; --kept: #b9a2ff;
+    --sans: 'IBM Plex Sans', 'IBM Plex Sans Hebrew', system-ui, sans-serif; --mono: 'JetBrains Mono', 'SF Mono', monospace;
+  }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-
   body {
-    background: #0a0a0f;
-    color: #c8c8d0;
-    font-family: 'JetBrains Mono', monospace;
-    overflow: hidden;
-    height: 100vh;
-    display: flex;
+    --w: 364px; --toward: 90deg;
+    display: grid; grid-template: auto 1fr / var(--w) minmax(0, 1fr); min-height: 100vh;
+    background: linear-gradient(var(--toward), var(--side) var(--w), var(--page) 0);
+    color: var(--soft); font: 15px/1.5 var(--sans);
   }
+  [dir="rtl"] body { --toward: -90deg; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .ltr { direction: ltr; unicode-bidi: isolate; }
+  b { font-weight: 600; color: var(--ink); }
 
-  /* ─── Sidebar ─── */
-  .sidebar {
-    width: 340px; min-width: 340px; height: 100vh;
-    background: rgba(10,10,18,0.95);
-    backdrop-filter: blur(14px);
-    border-right: 1px solid rgba(255,255,255,0.06);
-    display: flex; flex-direction: column; z-index: 10; overflow-y: auto;
+  /* ── The lesson ── */
+  .lesson { padding: 16px 24px 0; }
+  .top { display: flex; justify-content: space-between; align-items: center; }
+  .top a { color: var(--dim); font-size: 14px; text-decoration: none; }
+  .top a:hover { color: var(--ink); }
+  select { padding: 4px 6px; background: var(--box); border: 1px solid var(--line); border-radius: 7px; font-size: 14px; cursor: pointer; }
+  h1 { margin-top: 12px; color: var(--ink); font-size: 27px; font-weight: 600; line-height: 1.2; }
+  .lead { margin-top: 6px; color: var(--dim); }
+  .try { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 16px; }
+  .try span { grid-column: 1 / -1; font-size: 14px; color: var(--dim); }
+  .try button { padding: 8px 4px; background: var(--box); border: 1px solid var(--line); border-radius: 8px; font-weight: 500; }
+  .try button:hover { border-color: var(--edge); }
+  .try button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #101018; }
+  .note { min-height: 10.2em; margin-top: 16px; font-size: 16.5px; text-wrap: pretty; scroll-margin-top: 10px; }
+  .note b { display: block; }
+
+  /* ── Reference ── */
+  .more { padding: 0 24px 24px; }
+  .facts { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; }
+  .facts dt { color: var(--dim); }
+  .facts dd { justify-self: end; white-space: nowrap; font: 500 14px/21px var(--mono); color: var(--ink); }
+  details { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+  summary { cursor: pointer; font-weight: 500; color: var(--ink); }
+  details p { margin-top: 8px; font-size: 14px; }
+  .maths { display: grid; gap: 8px; margin-top: 10px; overflow-x: auto; overflow-y: hidden; }
+  math { font-family: 'STIX Two Math', 'Cambria Math', 'Latin Modern Math', math; font-size: 17px; color: var(--ink); }
+
+  /* ── The distribution and its bars ── */
+  .work { grid-column: 2; grid-row: 1 / 3; position: sticky; top: 0; display: flex; flex-direction: column; height: 100vh; min-height: 620px; padding: 14px 28px 14px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tabs button { padding: 5px 11px; background: none; border: 1px solid var(--line); border-radius: 7px; font-size: 14px; }
+  .tabs button:hover { border-color: var(--edge); }
+  .tabs button[aria-pressed="true"] { background: #232a4a; border-color: var(--bar); color: var(--ink); font-weight: 500; }
+  .what { margin-top: 10px; font-size: 14px; color: var(--dim); }
+  .what span { margin-inline-start: 8px; }
+  .what bdi { white-space: nowrap; }
+  .what b { font: 500 14px var(--mono); color: var(--blue); }
+  .say { margin-top: 4px; font-size: 21px; line-height: 1.35; }
+  .say strong { font: 700 21px var(--mono); color: #fff; }
+  .say strong.tiny, .facts .tiny { font-family: var(--sans); }
+  .way { display: flex; align-items: center; gap: 4px 14px; min-height: 37px; margin-top: 3px; font-size: 13.5px; line-height: 1.35; color: var(--dim); }
+  #dots { flex: none; }
+  #dots:empty { display: none; }
+  .dots { display: flex; flex-wrap: wrap; gap: calc(var(--d) * 0.35); max-width: 480px; }
+  .dots i { width: var(--d); height: var(--d); border: max(1px, calc(var(--d) * 0.11)) solid var(--edge); border-radius: 50%; }
+  .dots i.on { background: #fff; border-color: #fff; }
+  .dots svg { display: block; width: 280px; height: 18px; }
+  .plot { position: relative; flex: 1; min-height: 0; margin-top: 4px; }
+  .plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; touch-action: pan-y; border-radius: 6px; }
+  .total { margin-top: 8px; }
+  .total p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; padding: 0 22px 0 52px; font-size: 13.5px; color: var(--dim); }
+  [dir="rtl"] .total p { direction: rtl; }
+  .total p b { font-weight: 500; }
+  .total canvas { display: block; width: 100%; height: 26px; margin-top: 3px; cursor: pointer; touch-action: pan-y; }
+
+  /* ── Controls, right under the graph ── */
+  .params { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px 28px; margin-top: 8px; }
+  .field label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .field em { font: 500 16px var(--mono); color: var(--ink); }
+  .field input[type="number"] {
+    width: 62px; margin-inline-start: auto; padding: 3px 4px; text-align: center; direction: ltr; color: var(--ink);
+    background: var(--box); border: 1px solid var(--edge); border-radius: 7px; font: 500 15px var(--mono); -moz-appearance: textfield;
   }
-  .sidebar::-webkit-scrollbar { width: 4px; }
-  .sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+  input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type="range"] { display: block; direction: ltr; width: 100%; height: 28px; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; }
+  input[type="range"]::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--bar) var(--p), var(--line) 0); }
+  input[type="range"]::-moz-range-track { height: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--bar) var(--p), var(--line) 0); }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7.5px; border-radius: 50%; background: var(--ink); }
+  input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: var(--ink); }
+  .compare { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; min-height: 32px; margin-top: 4px; font-size: 14px; }
+  .compare button { padding: 4px 10px; background: var(--box); border: 1px solid var(--line); border-radius: 7px; }
+  .compare button:hover { border-color: var(--edge); }
+  .compare label, .compare > span { display: flex; align-items: center; gap: 8px; }
+  .compare label { cursor: pointer; }
+  .compare input { width: 17px; height: 17px; flex: none; accent-color: var(--bar); }
+  .compare i { flex: none; width: 12px; height: 12px; }
+  .compare [hidden] { display: none; }
+  .i-pois { border-radius: 50%; background: var(--pois); }
+  .i-kept { border: 2px solid var(--kept); border-radius: 2px; }
+  .i-mean { background: rgba(251, 191, 36, 0.28); border-inline: 2px solid var(--mean); }
 
-  .sidebar-header { padding: 20px 24px 0; }
-  .sidebar-header h1 { font-family: 'Source Serif 4', serif; font-weight: 300; font-size: 18px; color: #e8e8f0; margin-bottom: 3px; letter-spacing: 0.5px; }
-  .sidebar-header .subtitle { font-size: 11px; color: #666; margin-bottom: 16px; font-weight: 300; line-height: 1.5; }
-  .sidebar-header .subtitle .he { font-family: 'Source Serif 4', serif; color: #8a8aa0; direction: rtl; unicode-bidi: isolate; }
-
-  .panel { padding: 0 24px 24px; }
-
-  .section-title { font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; color: #6c8aff; margin: 16px 0 9px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.05); }
-
-  /* ─── Distribution picker ─── */
-  .dist-list { display: flex; flex-direction: column; gap: 5px; }
-  .dist-btn {
-    display: flex; flex-direction: column; gap: 2px;
-    padding: 9px 12px; text-align: left;
-    background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 8px; cursor: pointer; transition: all 0.2s; font-family: inherit;
+  @media (max-width: 1279px) {
+    body { --w: 320px; }
+    .lesson, .more { padding-inline: 20px; }
+    .work { padding-inline: 20px; }
+    h1 { font-size: 25px; }
+    .say, .say strong { font-size: 18px; }
+    .tabs { gap: 5px; }
+    .dots { max-width: 320px; }
+    .tabs button { padding: 5px 7px; }
   }
-  .dist-btn:hover { border-color: rgba(108,138,255,0.35); background: rgba(108,138,255,0.05); }
-  .dist-btn.active { border-color: #6c8aff; background: rgba(108,138,255,0.12); }
-  .dist-btn .db-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-  .dist-btn .db-en { font-size: 12px; color: #c8c8d0; font-weight: 500; }
-  .dist-btn.active .db-en { color: #e8e8f0; }
-  .dist-btn .db-sym { font-family: 'Source Serif 4', serif; font-style: italic; font-size: 12px; color: #6c8aff; white-space: nowrap; }
-  .dist-btn .db-he { font-size: 11px; color: #777; font-family: 'Source Serif 4', serif; direction: rtl; unicode-bidi: isolate; align-self: flex-end; }
-
-  /* ─── Parameter sliders ─── */
-  .field { margin-bottom: 13px; }
-  .field label { display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; color: #888; margin-bottom: 6px; }
-  .field label .pname { font-family: 'Source Serif 4', serif; font-style: italic; font-size: 14px; color: #b8b8c8; }
-  .field label .pdesc { font-size: 9px; text-transform: uppercase; letter-spacing: 0.8px; color: #555; }
-  .field-value { font-size: 13px; color: #6c8aff; font-weight: 500; font-family: 'JetBrains Mono', monospace; }
-  .field input[type="range"] { width: 100%; -webkit-appearance: none; appearance: none; height: 4px; background: rgba(255,255,255,0.08); border-radius: 2px; outline: none; }
-  .field input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 15px; height: 15px; border-radius: 50%; background: #6c8aff; cursor: pointer; box-shadow: 0 0 8px rgba(108,138,255,0.45); transition: transform 0.12s; }
-  .field input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.18); }
-  .field input[type="range"]::-moz-range-thumb { width: 15px; height: 15px; border: none; border-radius: 50%; background: #6c8aff; cursor: pointer; box-shadow: 0 0 8px rgba(108,138,255,0.45); }
-
-  /* ─── Info / formula box ─── */
-  .info-box { background: rgba(108,138,255,0.06); border: 1px solid rgba(108,138,255,0.12); border-radius: 8px; padding: 13px 14px; font-size: 11px; line-height: 1.65; color: #999; margin-top: 4px; }
-  .info-box .formula { font-family: 'Source Serif 4', serif; color: #cdcde0; font-size: 15px; display: block; text-align: center; margin: 6px 0 10px; letter-spacing: 0.3px; }
-  .info-box .formula sub, .info-box .formula sup { font-size: 0.7em; }
-  .info-box .he-note { font-family: 'Source Serif 4', serif; color: #8d8da4; direction: rtl; unicode-bidi: isolate; display: block; text-align: right; font-size: 12.5px; line-height: 1.7; }
-
-  /* ─── Stats grid ─── */
-  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 4px; }
-  .stat { background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.05); border-radius: 7px; padding: 8px 10px; }
-  .stat.wide { grid-column: span 2; }
-  .stat .s-label { font-size: 9px; text-transform: uppercase; letter-spacing: 0.8px; color: #666; margin-bottom: 3px; display: flex; justify-content: space-between; }
-  .stat .s-label .s-he { font-family: 'Source Serif 4', serif; text-transform: none; letter-spacing: 0; color: #555; direction: rtl; }
-  .stat .s-val { font-size: 14px; color: #e0e0ea; font-weight: 500; }
-  .stat .s-sym { font-family: 'Source Serif 4', serif; font-style: italic; color: #9aa3c8; }
-
-  /* ─── Toggles / buttons ─── */
-  .checkbox-field { display: flex; align-items: center; gap: 9px; margin: 9px 0; cursor: pointer; font-size: 11.5px; color: #999; user-select: none; }
-  .checkbox-field input[type="checkbox"] { accent-color: #34d399; width: 15px; height: 15px; cursor: pointer; }
-  .checkbox-field .ck-sym { font-family: 'Source Serif 4', serif; font-style: italic; color: #34d399; }
-  .btn-row { display: flex; gap: 7px; margin-top: 8px; }
-  .mini-btn { flex: 1; padding: 8px 6px; font-family: 'JetBrains Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1); color: #999; border-radius: 7px; cursor: pointer; transition: all 0.2s; }
-  .mini-btn:hover { border-color: rgba(168,140,255,0.4); color: #c0b0e8; background: rgba(168,140,255,0.06); }
-  .mini-btn.pin { border-color: rgba(168,140,255,0.25); color: #a88cff; }
-  .mini-btn:disabled { opacity: 0.35; cursor: not-allowed; }
-
-  /* ─── Canvas area ─── */
-  .canvas-area { flex: 1; height: 100vh; position: relative; overflow: hidden; }
-  canvas#chart { display: block; width: 100%; height: 100%; }
-
-  .chart-title { position: absolute; top: 22px; left: 30px; z-index: 5; pointer-events: none; }
-  .chart-title .ct-name { font-family: 'Source Serif 4', serif; font-weight: 300; font-size: 22px; color: #e8e8f0; letter-spacing: 0.5px; }
-  .chart-title .ct-name .ct-he { color: #7a7a92; font-size: 17px; margin-left: 10px; }
-  .chart-title .ct-sym { font-family: 'Source Serif 4', serif; font-style: italic; font-size: 16px; color: #6c8aff; margin-top: 3px; }
-
-  .chart-legend { position: absolute; top: 24px; right: 28px; z-index: 5; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
-  .leg-item { display: flex; align-items: center; gap: 7px; font-size: 10.5px; color: #8a8a9a; }
-  .leg-swatch { width: 13px; height: 13px; border-radius: 3px; flex-shrink: 0; }
-  .leg-line { width: 16px; height: 0; border-top: 2px dashed; flex-shrink: 0; }
-
-  .tooltip { position: absolute; background: rgba(12,12,22,0.94); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 9px 13px; font-size: 11px; color: #c8c8d0; pointer-events: none; opacity: 0; transition: opacity 0.12s; z-index: 20; line-height: 1.65; white-space: nowrap; }
-  .tooltip.visible { opacity: 1; }
-  .tooltip .tt-k { color: #6c8aff; font-weight: 600; font-family: 'Source Serif 4', serif; font-style: italic; font-size: 13px; }
-  .tooltip .tt-p { color: #e8e8f0; }
-  .tooltip .tt-cdf { color: #777; font-size: 10px; }
-
-  .hint { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 5; font-size: 10px; color: #444; pointer-events: none; text-align: center; }
+  @media (max-width: 960px) {
+    body { display: block; background: var(--page); }
+    .lesson { padding-bottom: 14px; background: var(--side); border-bottom: 1px solid var(--line); }
+    .note { min-height: 6.4em; }
+    .work { position: static; height: auto; min-height: 0; }
+    .plot { flex: none; height: 380px; }
+    .more { padding-top: 6px; }
+  }
+  @media (max-width: 600px) {
+    .lesson, .more, .work { padding-inline: 16px; }
+    .note { min-height: 8.4em; font-size: 16px; }
+    .tabs { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding: 2px 16px; scrollbar-width: none; }
+    .tabs button { flex: none; padding: 7px 10px; }
+    .say { min-height: 2.7em; }
+    .way { display: block; min-height: 72px; margin-top: 8px; }
+    .dots { max-width: none; margin-bottom: 6px; }
+    .plot { height: 300px; }
+    .total p { padding: 0; }
+    .params { grid-auto-flow: row; margin-top: 12px; }
+    .compare { flex-direction: column; align-items: flex-start; gap: 10px; margin-top: 10px; }
+  }
 </style>
 </head>
 <body>
 
-<div class="sidebar">
-  <div class="sidebar-header">
-    <h1>Discrete Distributions</h1>
-    <div class="subtitle">
-      <span class="he">פילוגים בדידים מרכזיים</span><br>
-      how each PMF reshapes as you drag the parameters
-    </div>
+<section class="lesson">
+  <nav class="top">
+    <a href="../../../index.html" id="back"></a>
+    <select id="lang" aria-label="Language / שפה" autocomplete="off"><option value="en">English</option><option value="he">עברית</option></select>
+  </nav>
+  <h1 data-t="title"></h1>
+  <p class="lead" data-t="lead"></p>
+  <div class="try" role="group" id="try"><span data-t="tryThis"></span></div>
+  <p class="note" id="note" aria-live="polite"></p>
+</section>
+
+<main class="work">
+  <div class="tabs" role="group" id="tabs"></div>
+  <p class="what"><b class="ltr" id="sym"></b><span id="definition"></span></p>
+  <p class="say" id="say"></p>
+  <div class="way"><span id="dots" aria-hidden="true"></span><span id="way"></span></div>
+  <div class="plot"><canvas id="chart" tabindex="0" role="slider"></canvas></div>
+  <div class="total ltr">
+    <p><span data-t="strip"></span><b id="cdf"></b></p>
+    <canvas id="strip" aria-hidden="true"></canvas>
   </div>
-
-  <div class="panel">
-    <div class="section-title">Distribution · פילוג</div>
-    <div class="dist-list" id="dist-list"></div>
-
-    <div class="section-title">Parameters · פרמטרים</div>
-    <div id="params"></div>
-
-    <div class="section-title">Probability mass function</div>
-    <div class="info-box">
-      <span class="formula" id="formula-general"></span>
-      <span class="formula" id="formula-live" style="font-size:12.5px;color:#9090a8;margin-top:-4px;"></span>
-      <span class="he-note" id="he-note"></span>
-    </div>
-
-    <div class="section-title">Moments · תכונות</div>
-    <div class="stats" id="stats"></div>
-
-    <div class="section-title">Overlays · השוואה</div>
-    <div id="toggles"></div>
-    <div class="btn-row">
-      <button class="mini-btn pin" id="pin-btn">📌 Pin current</button>
-      <button class="mini-btn" id="clear-pin-btn" disabled>Clear pin</button>
-    </div>
+  <div class="params" id="params"></div>
+  <div class="compare">
+    <button type="button" id="keep" data-t="keep"></button>
+    <span id="kept" hidden><i class="i-kept"></i><b class="ltr" id="kept-sym"></b><button type="button" id="remove" data-t="remove"></button></span>
+    <label id="poisson-row"><input type="checkbox" id="poisson" autocomplete="off"><i class="i-pois"></i><span data-t="poissonDots"></span></label>
+    <label><input type="checkbox" id="spread" autocomplete="off"><i class="i-mean"></i><span data-t="spread"></span></label>
   </div>
-</div>
+</main>
 
-<div class="canvas-area">
-  <canvas id="chart"></canvas>
-  <div class="chart-title">
-    <div class="ct-name"><span id="ct-en"></span><span class="ct-he" id="ct-he"></span></div>
-    <div class="ct-sym" id="ct-sym"></div>
-  </div>
-  <div class="chart-legend" id="legend"></div>
-  <div class="tooltip" id="tooltip"></div>
-  <div class="hint">hover a bar for its exact probability · drag a slider to watch it morph</div>
-</div>
+<section class="more">
+  <dl class="facts" id="facts"></dl>
+  <details id="formula">
+    <summary data-t="formula"></summary>
+    <p data-t="pmf"></p>
+    <div class="maths ltr" id="maths"></div>
+    <p id="convention"></p>
+  </details>
+</section>
 
 <script>
-// ════════════════════════════════════════════════════════════
-//  NUMERICAL HELPERS — stable for large n via log-gamma
-// ════════════════════════════════════════════════════════════
+/* ──── Numbers: stable for large n through log-gamma ──── */
 function lgamma(x) {
-  // Lanczos approximation
-  const g = 7;
-  const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028,
-    771.32342877765313, -176.61502916214059, 12.507343278686905,
-    -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  const g = 7, c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
+    -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
   if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - lgamma(1 - x);
   x -= 1;
   let a = c[0];
@@ -178,583 +196,639 @@ function lgamma(x) {
   for (let i = 1; i < g + 2; i++) a += c[i] / (x + i);
   return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
 }
-function logChoose(n, k) {
-  if (k < 0 || k > n || n < 0) return -Infinity;
-  return lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1);
-}
-function choose(n, k) { const l = logChoose(n, k); return l === -Infinity ? 0 : Math.exp(l); }
+const logChoose = (n, k) => k < 0 || k > n || n < 0 ? -Infinity : lgamma(n + 1) - lgamma(k + 1) - lgamma(n - k + 1);
+const choose = (n, k) => { const c = Math.exp(logChoose(n, k)); return c < 1e9 ? Math.round(c) : c; };
+const poissonPmf = (k, lam) => lam === 0 ? +(k === 0) : Math.exp(k * Math.log(lam) - lam - lgamma(k + 1));
 
-// ════════════════════════════════════════════════════════════
-//  DISTRIBUTION DEFINITIONS  (conventions match the course notes)
-// ════════════════════════════════════════════════════════════
+/* ──── Small MathML builders for the formulas ──── */
+const mi = s => `<mi>${s}</mi>`, mn = s => `<mn>${s}</mn>`, mo = s => `<mo>${s}</mo>`, row = (...a) => `<mrow>${a.join('')}</mrow>`;
+const sup = (a, b) => `<msup>${a}${b}</msup>`, frac = (a, b) => `<mfrac>${a}${b}</mfrac>`, par = (...a) => row(mo('('), ...a, mo(')'));
+const binom = (a, b) => row(mo('('), `<mfrac linethickness="0">${a}${b}</mfrac>`, mo(')'));
+const oneMinusP = par(mn(1), mo('−'), mi('p')), dot = mo('·');
+
+/* ──── The seven distributions (conventions match the course notes) ──── */
 const DISTS = {
   uniform: {
-    en: 'Uniform', he: 'אחיד',
-    params: [{ key: 'n', name: 'n', desc: '# values', min: 1, max: 20, step: 1, val: 6 }],
-    sym: P => `U{1,…,${P.n}}`,
-    pmf: (k, P) => (k >= 1 && k <= P.n) ? 1 / P.n : 0,
-    lo: P => 1, hi: P => P.n,
-    mean: P => (P.n + 1) / 2,
-    variance: P => (P.n * P.n - 1) / 12,
-    general: 'p<sub>X</sub>(k) = 1 / n',
-    live: P => `= 1 / ${P.n} = ${(1 / P.n).toFixed(4)}`,
-    note: 'מקבל n ערכים שונים בהסתברות שווה 1/n. לא מציירים נקודות מחוץ לתומך.'
+    params: [{ key: 'n', name: 'n', min: 1, max: 20, step: 1, val: 6 }], k: 3,
+    sym: P => P.n === 1 ? 'U{1}' : P.n === 2 ? 'U{1, 2}' : `U{1,…,${P.n}}`,
+    pmf: (k, P) => k >= 1 && k <= P.n ? 1 / P.n : 0,
+    lo: () => 1, hi: P => P.n, mean: P => (P.n + 1) / 2, variance: P => (P.n * P.n - 1) / 12,
+    general: () => frac(mn(1), mi('n')), live: (k, P) => frac(mn(1), mn(P.n)),
+    moments: [frac(row(mi('n'), mo('+'), mn(1)), mn(2)), frac(row(sup(mi('n'), mn(2)), mo('−'), mn(1)), mn(12))],
   },
   bernoulli: {
-    en: 'Bernoulli', he: 'ברנולי',
-    params: [{ key: 'p', name: 'p', desc: 'success prob', min: 0, max: 1, step: 0.01, val: 0.5 }],
-    sym: P => `Bern(${fmtp(P.p)})`,
+    params: [{ key: 'p', name: 'p', min: 0, max: 1, step: 0.01, val: 0.5 }], k: 1,
+    sym: P => `Bern(${trim(P.p)})`,
     pmf: (k, P) => k === 1 ? P.p : k === 0 ? 1 - P.p : 0,
-    lo: P => 0, hi: P => 1,
-    mean: P => P.p,
-    variance: P => P.p * (1 - P.p),
-    general: 'p<sub>X</sub>(1) = p ,  p<sub>X</sub>(0) = q = 1 − p',
-    live: P => `p = ${fmtp(P.p)} ,  q = ${fmtp(1 - P.p)}`,
-    note: 'אינדיקטור להצלחה בניסוי בודד: X=1 בהסתברות p, אחרת X=0.'
+    lo: () => 0, hi: () => 1, mean: P => P.p, variance: P => P.p * (1 - P.p),
+    general: k => k ? mi('p') : row(mn(1), mo('−'), mi('p')), live: (k, P) => k ? mn(trim(P.p)) : row(mn(1), mo('−'), mn(trim(P.p))),
+    moments: [mi('p'), row(mi('p'), oneMinusP)],
   },
   binomial: {
-    en: 'Binomial', he: 'בינומי',
-    params: [
-      { key: 'n', name: 'n', desc: '# trials', min: 1, max: 50, step: 1, val: 10 },
-      { key: 'p', name: 'p', desc: 'success prob', min: 0, max: 1, step: 0.01, val: 0.5 }
-    ],
-    sym: P => `Bin(${P.n}, ${fmtp(P.p)})`,
-    pmf: (k, P) => (k >= 0 && k <= P.n) ? choose(P.n, k) * Math.pow(P.p, k) * Math.pow(1 - P.p, P.n - k) : 0,
-    lo: P => 0, hi: P => P.n,
-    mean: P => P.n * P.p,
-    variance: P => P.n * P.p * (1 - P.p),
-    general: 'p<sub>X</sub>(k) = C(n,k) · p<sup>k</sup> · (1−p)<sup>n−k</sup>',
-    live: P => `n = ${P.n} ,  p = ${fmtp(P.p)} ,  np = ${(P.n * P.p).toFixed(2)}`,
-    note: 'מספר ההצלחות מתוך n ניסויי ברנולי בלתי־תלויים עם פרמטר p.',
-    overlay: { id: 'poisson', label: 'Pois(np) approximation', sym: 'Pois(np)' }
+    params: [{ key: 'n', name: 'n', min: 1, max: 100, step: 1, val: 10 }, { key: 'p', name: 'p', min: 0, max: 1, step: 0.01, val: 0.5 }], k: 7,
+    sym: P => `Bin(${P.n}, ${trim(P.p)})`,
+    pmf: (k, P) => k >= 0 && k <= P.n ? choose(P.n, k) * P.p ** k * (1 - P.p) ** (P.n - k) : 0,
+    lo: () => 0, hi: P => P.n, mean: P => P.n * P.p, variance: P => P.n * P.p * (1 - P.p),
+    general: () => row(binom(mi('n'), mi('k')), sup(mi('p'), mi('k')), sup(oneMinusP, row(mi('n'), mo('−'), mi('k')))),
+    live: (k, P) => row(binom(mn(P.n), mn(k)), dot, sup(mn(trim(P.p)), mn(k)), dot, sup(mn(trim(1 - P.p)), mn(P.n - k))),
+    moments: [row(mi('n'), mi('p')), row(mi('n'), mi('p'), oneMinusP)],
   },
-  negbin: {
-    en: 'Negative Binomial', he: 'בינומי שלילי',
-    params: [
-      { key: 'r', name: 'r', desc: 'target successes', min: 1, max: 15, step: 1, val: 5 },
-      { key: 'p', name: 'p', desc: 'success prob', min: 0.1, max: 0.95, step: 0.01, val: 0.75 }
-    ],
-    sym: P => `NB(${P.r}, ${fmtp(P.p)})`,
-    // X = number of FAILURES before the r-th success ; support {0,1,2,...}
-    pmf: (k, P) => k >= 0 ? choose(k + P.r - 1, P.r - 1) * Math.pow(P.p, P.r) * Math.pow(1 - P.p, k) : 0,
-    lo: P => 0, hi: P => Infinity,
-    mean: P => P.r * (1 - P.p) / P.p,
-    variance: P => P.r * (1 - P.p) / (P.p * P.p),
-    general: 'p<sub>X</sub>(k) = C(k+r−1, r−1) · p<sup>r</sup> · (1−p)<sup>k</sup>',
-    live: P => `r = ${P.r} ,  p = ${fmtp(P.p)}`,
-    note: 'מספר הכשלונות לפני ההצלחה ה־r בסדרת ברנולי. תומך {0,1,2,…}.'
+  negbin: {   // X = number of failures before the r-th success
+    params: [{ key: 'r', name: 'r', min: 1, max: 15, step: 1, val: 5 }, { key: 'p', name: 'p', min: 0.1, max: 0.95, step: 0.01, val: 0.75 }], k: 2,
+    sym: P => `NB(${P.r}, ${trim(P.p)})`,
+    pmf: (k, P) => k >= 0 ? choose(k + P.r - 1, P.r - 1) * P.p ** P.r * (1 - P.p) ** k : 0,
+    lo: () => 0, hi: () => Infinity, mean: P => P.r * (1 - P.p) / P.p, variance: P => P.r * (1 - P.p) / (P.p * P.p),
+    general: () => row(binom(row(mi('k'), mo('+'), mi('r'), mo('−'), mn(1)), row(mi('r'), mo('−'), mn(1))), sup(mi('p'), mi('r')), sup(oneMinusP, mi('k'))),
+    live: (k, P) => row(binom(mn(k + P.r - 1), mn(P.r - 1)), dot, sup(mn(trim(P.p)), mn(P.r)), dot, sup(mn(trim(1 - P.p)), mn(k))),
+    moments: [frac(row(mi('r'), oneMinusP), mi('p')), frac(row(mi('r'), oneMinusP), sup(mi('p'), mn(2)))],
   },
-  geometric: {
-    en: 'Geometric', he: 'גיאומטרי',
-    params: [{ key: 'p', name: 'p', desc: 'success prob', min: 0.05, max: 0.95, step: 0.01, val: 0.5 }],
-    sym: P => `Geom(${fmtp(P.p)})`,
-    // X = trial number of the FIRST success ; support {1,2,3,...}
-    pmf: (k, P) => k >= 1 ? P.p * Math.pow(1 - P.p, k - 1) : 0,
-    lo: P => 1, hi: P => Infinity,
-    mean: P => 1 / P.p,
-    variance: P => (1 - P.p) / (P.p * P.p),
-    general: 'p<sub>X</sub>(k) = p · (1−p)<sup>k−1</sup>',
-    live: P => `p = ${fmtp(P.p)} ,  E[X] = 1/p = ${(1 / P.p).toFixed(2)}`,
-    note: 'מספר הניסוי בו מתרחשת ההצלחה הראשונה. תומך {1,2,3,…}.'
+  geometric: {   // X = number of the try with the first success
+    params: [{ key: 'p', name: 'p', min: 0.05, max: 0.95, step: 0.01, val: 0.5 }], k: 3,
+    sym: P => `Geom(${trim(P.p)})`,
+    pmf: (k, P) => k >= 1 ? P.p * (1 - P.p) ** (k - 1) : 0,
+    lo: () => 1, hi: () => Infinity, mean: P => 1 / P.p, variance: P => (1 - P.p) / (P.p * P.p),
+    general: () => row(mi('p'), sup(oneMinusP, row(mi('k'), mo('−'), mn(1)))),
+    live: (k, P) => row(mn(trim(P.p)), dot, sup(mn(trim(1 - P.p)), mn(k - 1))),
+    moments: [frac(mn(1), mi('p')), frac(row(mn(1), mo('−'), mi('p')), sup(mi('p'), mn(2)))],
   },
   hypergeo: {
-    en: 'Hypergeometric', he: 'היפרגיאומטרי',
-    params: [
-      { key: 'N', name: 'N', desc: 'population', min: 2, max: 60, step: 1, val: 30 },
-      { key: 'D', name: 'D', desc: 'successes in pop', min: 0, max: 60, step: 1, val: 20 },
-      { key: 'n', name: 'n', desc: 'draws (no replace)', min: 1, max: 60, step: 1, val: 10 }
-    ],
+    params: [{ key: 'N', name: 'N', min: 2, max: 60, step: 1, val: 30 }, { key: 'D', name: 'D', min: 0, max: 60, step: 1, val: 20 }, { key: 'n', name: 'n', min: 1, max: 60, step: 1, val: 10 }], k: 7,
     constrain: P => { P.D = Math.min(P.D, P.N); P.n = Math.max(1, Math.min(P.n, P.N)); },
     sym: P => `HG(${P.n}, ${P.N}, ${P.D})`,
-    pmf: (k, P) => {
-      const lg = logChoose(P.D, k) + logChoose(P.N - P.D, P.n - k) - logChoose(P.N, P.n);
-      return lg === -Infinity ? 0 : Math.exp(lg);
-    },
-    lo: P => Math.max(0, P.n - (P.N - P.D)),
-    hi: P => Math.min(P.n, P.D),
-    mean: P => P.n * P.D / P.N,
-    variance: P => P.n * (P.D / P.N) * ((P.N - P.D) / P.N) * ((P.N - P.n) / (P.N - 1)),
-    general: 'p<sub>X</sub>(k) = [ C(D,k) · C(N−D, n−k) ] / C(N,n)',
-    live: P => `N = ${P.N} ,  D = ${P.D} ,  n = ${P.n}`,
-    note: 'מספר ההצלחות ב־n משיכות ללא החזרה מתוך אוכלוסייה N עם D הצלחות.'
+    pmf: (k, P) => Math.exp(logChoose(P.D, k) + logChoose(P.N - P.D, P.n - k) - logChoose(P.N, P.n)),
+    lo: P => Math.max(0, P.n - (P.N - P.D)), hi: P => Math.min(P.n, P.D),
+    axis: P => [0, P.n],
+    mean: P => P.n * P.D / P.N, variance: P => P.n * (P.D / P.N) * ((P.N - P.D) / P.N) * ((P.N - P.n) / (P.N - 1)),
+    general: () => frac(row(binom(mi('D'), mi('k')), binom(row(mi('N'), mo('−'), mi('D')), row(mi('n'), mo('−'), mi('k')))), binom(mi('N'), mi('n'))),
+    live: (k, P) => frac(row(binom(mn(P.D), mn(k)), binom(mn(P.N - P.D), mn(P.n - k))), binom(mn(P.N), mn(P.n))),
+    moments: [row(mi('n'), dot, frac(mi('D'), mi('N'))), row(mi('n'), dot, frac(mi('D'), mi('N')), dot, frac(row(mi('N'), mo('−'), mi('D')), mi('N')), dot, frac(row(mi('N'), mo('−'), mi('n')), row(mi('N'), mo('−'), mn(1))))],
   },
   poisson: {
-    en: 'Poisson', he: 'פואסון',
-    params: [{ key: 'lam', name: 'λ', desc: 'rate', min: 0.1, max: 30, step: 0.1, val: 2 }],
-    sym: P => `Pois(${P.lam.toFixed(1)})`,
-    pmf: (k, P) => k >= 0 ? Math.exp(k * Math.log(P.lam) - P.lam - lgamma(k + 1)) : 0,
-    lo: P => 0, hi: P => Infinity,
-    mean: P => P.lam,
-    variance: P => P.lam,
-    general: 'p<sub>X</sub>(k) = e<sup>−λ</sup> · λ<sup>k</sup> / k!',
-    live: P => `λ = ${P.lam.toFixed(1)} ,  E[X] = Var(X) = λ`,
-    note: 'מספר אירועים בלתי־תלויים בקצב λ. גבול של הבינומי: Bin(n,p) ≈ Pois(np).'
-  }
+    params: [{ key: 'lam', name: 'λ', min: 0.1, max: 30, step: 0.1, val: 2 }], k: 2,
+    sym: P => `Pois(${trim(P.lam)})`,
+    pmf: (k, P) => k >= 0 ? poissonPmf(k, P.lam) : 0,
+    lo: () => 0, hi: () => Infinity, mean: P => P.lam, variance: P => P.lam,
+    general: () => frac(row(sup(mi('e'), row(mo('−'), mi('λ'))), sup(mi('λ'), mi('k'))), row(mi('k'), mo('!'))),
+    live: (k, P) => frac(row(sup(mi('e'), row(mo('−'), mn(trim(P.lam)))), dot, sup(mn(trim(P.lam)), mn(k))), row(mn(k), mo('!'))),
+    moments: [mi('λ'), mi('λ')],
+  },
 };
 
-const ORDER = ['uniform', 'bernoulli', 'binomial', 'negbin', 'geometric', 'hypergeo', 'poisson'];
+/* ──── Showing numbers ──── */
+const L = s => '\u2066' + s.replaceAll(' ', '\u00a0') + '\u2069';            // keeps maths on one line, and left-to-right inside Hebrew
+const trim = (v, d = 2) => (+v.toFixed(d)).toString().replace('-', '−');
+const same = (v, d) => Math.abs(v - +v.toFixed(d)) < 1e-10 ? '=' : '≈';   // is the rounded number exact?
+const eq = (v, d = 2) => `${same(v, d)} ${trim(v, d)}`;
+const SUPERS = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
+function sci(v) { const [m, e] = v.toExponential(1).split('e'); return L(`${m} × 10${[...e.replace('+', '')].map(c => SUPERS[c]).join('')}`); }
+/* A chance never reads as 0 or 1 unless it is. */
+function prob(p, d = 4) {
+  if (p < 1e-300) return '0';
+  if (1 - p < 1e-12) return '1';
+  if (p < 10 ** -d) return d < 4 ? `<${(10 ** -d).toFixed(d)}` : sci(p);
+  if (p > 1 - 0.5 * 10 ** -d) return p.toFixed(Math.min(12, Math.ceil(-Math.log10(1 - p)) + 1));
+  if (same(p, d) === '=') return trim(p, d);
+  return p.toFixed(d);
+}
+const tiny = s => /×/.test(s) ? ' tiny' : '';                              // powers of ten read better in the text font
+const inWords = p => p >= 0.9995 ? '' : p >= 0.001 ? `${trim(p * 100, 1)}%` : words.oneIn(1 / p < 1e6 ? Math.round(1 / p).toLocaleString('en') : sci(1 / p));
 
-// ════════════════════════════════════════════════════════════
-//  STATE
-// ════════════════════════════════════════════════════════════
-const state = {
-  dist: 'binomial',
-  P: {},                 // current parameter values
-  overlayOn: false,      // Poisson approx toggle (binomial)
-  pinned: null,          // { bars:{k:p}, sym, color }
-  hoverK: null
+/* ──── Words ──── */
+const count = (n, one, many) => n === 1 ? one : `${n} ${many}`;
+const nth = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+const np = P => L(`n × p = ${P.n} × ${trim(P.p)} = ${trim(P.n * P.p)}`);
+const WORDS = {
+  en: {
+    title: 'Discrete distributions', back: 'All visualizations', tryThis: 'Try this',
+    lead: 'Try something several times and count the successes. Each bar is the chance of getting exactly that many.',
+    buttons: { bar: 'One bar', sum: 'Add them up', shift: 'Raise p', rare: 'Rare success' },
+    names: { uniform: 'Uniform', bernoulli: 'Bernoulli', binomial: 'Binomial', negbin: 'Negative binomial', geometric: 'Geometric', hypergeo: 'Hypergeometric', poisson: 'Poisson' },
+    pick: 'Distribution',
+    definitions: {
+      uniform: 'Takes n different values, each with equal probability 1/n. No points are drawn outside the support.',
+      bernoulli: 'An indicator of success in a single trial: X=1 with probability p, otherwise X=0.',
+      binomial: 'The number of successes in n independent Bernoulli trials with parameter p.',
+      negbin: 'The number of failures before the r-th success in a Bernoulli sequence. Support {0,1,2,…}.',
+      geometric: 'The number of the trial in which the first success occurs. Support {1,2,3,…}.',
+      hypergeo: 'The number of successes in n draws without replacement from a population N with D successes.',
+      poisson: 'The number of independent events at rate λ. A limit of the binomial: Bin(n,p) ≈ Pois(np).',
+    },
+    params: {
+      uniform: { n: 'number of values' }, bernoulli: { p: 'chance of success' }, binomial: { n: 'number of tries', p: 'chance of success' },
+      negbin: { r: 'successes to wait for', p: 'chance of success' }, geometric: { p: 'chance of success' },
+      hypergeo: { N: 'population', D: 'successes in it', n: 'draws, not put back' }, poisson: { lam: 'rate: how many events on average' },
+    },
+    axis: { uniform: 'k, the value', bernoulli: 'k, 1 for success and 0 for failure', binomial: 'k, number of successes', negbin: 'k, number of failures', geometric: 'k, the try with the first success', hypergeo: 'k, number of successes', poisson: 'k, number of events' },
+    say: {
+      uniform: k => `The chance of getting exactly <b>${k}</b> is`,
+      bernoulli: k => `The chance that the one try <b>${k ? 'succeeds' : 'fails'}</b> is`,
+      binomial: (k, P) => `The chance of exactly <b>${count(k, '1 success', 'successes')}</b> in ${count(P.n, '1 try', 'tries')} is`,
+      negbin: (k, P) => `The chance of exactly <b>${count(k, '1 failure', 'failures')}</b> before the ${nth(P.r)} success is`,
+      geometric: k => `The chance that the first success comes on <b>try ${k}</b> is`,
+      hypergeo: (k, P) => `The chance of exactly <b>${count(k, '1 success', 'successes')}</b> in ${count(P.n, '1 draw', 'draws')} is`,
+      poisson: (k, P) => `With an average of ${trim(P.lam)}, the chance of exactly <b>${count(k, '1 event', 'events')}</b> is`,
+    },
+    oneIn: n => `about 1 in ${n}`,
+    legend: 'Filled: success. Hollow: failure.',
+    ways: n => `One of ${n} equally likely ways to get this.`, onlyWay: 'This is the only way.',
+    oneValue: n => n === 1 ? 'The only value.' : `One of ${n} equally likely values.`,
+    timeline: k => k ? 'An example. Time runs along the line, and each mark is an event.' : 'Time runs along the line. No events happen.',
+    cannot: { value: n => `This cannot happen: the values stop at ${n}.`, n: n => `This cannot happen: there ${n === 1 ? 'is only 1 try' : `are only ${n} tries`}.`, draws: n => `This cannot happen: there ${n === 1 ? 'is only 1 draw' : `are only ${n} draws`}.`,
+      p: p => `This cannot happen when p = ${p}.`, D: (need, n) => `This cannot happen: it needs ${count(need, '1 success', 'successes')}, and the population has ${n ? `only ${n}` : 'none'}.`, F: (need, n) => `This cannot happen: it needs ${count(need, '1 failure', 'failures')}, and the population has ${n ? `only ${n}` : 'none'}.` },
+    strip: 'The same bars, laid end to end: total 1', upTo: k => `Up to ${k}:`,
+    keep: 'Keep these bars to compare', remove: 'Remove', poissonDots: 'Poisson dots, same mean', spread: 'Typical spread, mean ± σ',
+    mean: 'mean', gap: (g, k) => `largest gap ${g}, at k = ${k}`, gapShort: g => `gap ${g}`, hint: 'point at a bar, or use the arrow keys',
+    facts: { mean: 'Mean E[X]', variance: 'Variance Var(X)', sd: 'Standard deviation σ', mode: 'Most likely (mode)', support: 'Possible values (support)', tail: k => `Chance beyond ${k}, not drawn` },
+    all: 'all equal', and: (a, b) => `${a} and ${b}`,
+    formula: 'The formula (PMF)', pmf: 'PMF is short for probability mass function: the rule that gives each bar its height.',
+    convention: {
+      geometric: 'Here X counts tries, including the one that succeeds. Some books count only the failures before it, which is one less.',
+      negbin: 'Here X counts failures. Some books count all the tries, which is r more. With r = 1 this is the geometric distribution moved one step to the left.',
+    },
+    notes: {
+      bar: k => ['One bar, one exact count.', `The white bar is the chance of exactly ${count(k, '1 success', 'successes')}: no more, no fewer. Point at the other bars. How likely is the most likely count?`],
+      mode: (k, p) => ['Even the most likely count is not that likely.', `No bar is taller than the one at ${k}, but its chance is only ${p}. Most of the time you get some other count.`],
+      half: (k, p) => ['This count takes at least half of the chance.', `Exactly ${count(k, '1 success', 'successes')} has chance ${p}. The other counts share the rest.`],
+      certain: P => ['Only one count is possible.', `With p = ${P.p}, every try ${P.p ? 'succeeds' : 'fails'}, so one bar holds the whole chance, 1.`],
+      sum: ['All the bars add up to 1.', 'You always get one of these counts, so together they share a total chance of 1. The strip under the graph shows the same bars laid end to end. What happens to the total if p goes up?'],
+      shift: P => [P.p > 0.5 ? 'A likely success puts the hump on the right.' : P.p < 0.5 ? 'An unlikely success puts the hump on the left.' : 'An even chance puts the hump in the middle.',
+        `The total is still 1. The mean, ${np(P)}, is the balance point: on a plank, the bars would balance on the triangle. ${P.p <= 0.1 && P.n >= 20 ? 'Now switch on the Poisson dots under the graph.' : 'What if success is rare, but you try many times?'}`],
+      near: (P, g) => ['The dots land almost on the bars.', `The green dots are a Poisson distribution. It needs only one number, the mean: ${np(P)}. The largest gap is ${g}. Now raise p: does the match last?`],
+      mid: (P, g) => ['Close, but not the same.', `The Poisson dots use only the mean, ${np(P)}. The largest gap is ${g}. They fit best when p is close to 0.`],
+      far: (P, g) => ['The dots miss the bars.', `The Poisson distribution has the same mean, ${trim(P.n * P.p)}, but it is wider. The largest gap is ${g}. Poisson stands in for the binomial only when success is rare, and here p = ${trim(P.p)}.`],
+      uniform: P => P.n === 1 ? ['Only one value is possible.', 'Its bar holds the whole chance, 1. Raise n and the chance is shared out.'] : ['Every bar has the same height.', `All ${P.n} values are equally likely, so each one gets 1/${P.n} of the total. More values means lower bars, because they still share a total of 1.`],
+      bernoulli: P => P.p === 0 || P.p === 1 ? ['No doubt left.', `With p = ${P.p}, the try always ${P.p ? 'succeeds' : 'fails'}, so one bar holds the whole chance, 1.`] : ['One try, two bars.', `Success counts as 1 and failure as 0. The mean is p = ${trim(P.p)}, a value that no single try can give. Add up n of these tries and you get the binomial.`],
+      negbin: P => [P.r === 1 ? 'Waiting for the first success.' : `Waiting for success number ${P.r}.`, 'Each bar is a number of failures along the way. A smaller p means more failures, so the bars spread out to the right. No number of failures is impossible, only very unlikely.'],
+      geometric: P => ['The first try is always the most likely.', `Each bar is ${trim(1 - P.p)} times the one before it, because one more try has to fail. Still, the average wait is longer than one try: ${L(`1/p ${eq(1 / P.p)}`)}.`],
+      hypergeo: P => P.D === 0 ? ['Only one result is possible.', 'The population has no successes to draw.'] : P.D === P.N ? ['Only one result is possible.', 'Everything in the population is a success.'] : P.n === P.N ? ['Only one result is possible.', 'You draw the whole population, so you get every success in it.']
+        : P.n === 1 ? ['A single draw is a single try.', `Its chance of success is ${L(`D/N ${eq(P.D / P.N)}`)}. Raise n: then each draw changes what is left for the next one.`]
+        : ['Each draw changes what is left.', `Nothing is put back, so the draws depend on each other. If each one were put back, this would be a binomial with ${L(`p = D/N ${eq(P.D / P.N)}`)} and ${L(`σ ${eq(sdBack(P))}`)}. Here σ is smaller: ${trim(sdOf('hypergeo', P))}.`],
+      poisson: P => ['Only the average is fixed.', `Events come at an average of ${trim(P.lam)}, and any count from 0 upward can happen. The variance equals the mean, so a larger λ makes a wider hump.`],
+    },
+  },
+  he: {
+    title: 'פילוגים בדידים מרכזיים', back: 'כל ההדמיות', tryThis: 'נסו',
+    lead: 'מנסים משהו כמה פעמים וסופרים את ההצלחות. כל עמודה היא ההסתברות לקבל בדיוק מספר כזה של הצלחות.',
+    buttons: { bar: 'עמודה אחת', sum: 'מחברים הכול', shift: 'מגדילים את p', rare: 'הצלחה נדירה' },
+    names: { uniform: 'אחיד', bernoulli: 'ברנולי', binomial: 'בינומי', negbin: 'בינומי שלילי', geometric: 'גיאומטרי', hypergeo: 'היפרגיאומטרי', poisson: 'פואסון' },
+    pick: 'פילוג',
+    definitions: {
+      uniform: 'מקבל n ערכים שונים בהסתברות שווה 1/n. לא מציירים נקודות מחוץ לתומך.',
+      bernoulli: 'אינדיקטור להצלחה בניסוי בודד: X=1 בהסתברות p, אחרת X=0.',
+      binomial: 'מספר ההצלחות מתוך n ניסויי ברנולי בלתי־תלויים עם פרמטר p.',
+      negbin: 'מספר הכשלונות לפני ההצלחה ה־r בסדרת ברנולי. תומך {0,1,2,…}.',
+      geometric: 'מספר הניסוי בו מתרחשת ההצלחה הראשונה. תומך {1,2,3,…}.',
+      hypergeo: 'מספר ההצלחות ב־n משיכות ללא החזרה מתוך אוכלוסייה N עם D הצלחות.',
+      poisson: 'מספר אירועים בלתי־תלויים בקצב λ. גבול של הבינומי: Bin(n,p) ≈ Pois(np).',
+    },
+    params: {
+      uniform: { n: 'מספר הערכים' }, bernoulli: { p: 'הסתברות ההצלחה' }, binomial: { n: 'מספר הניסויים', p: 'הסתברות ההצלחה' },
+      negbin: { r: 'לכמה הצלחות מחכים', p: 'הסתברות ההצלחה' }, geometric: { p: 'הסתברות ההצלחה' },
+      hypergeo: { N: 'אוכלוסייה', D: 'הצלחות בתוכה', n: 'משיכות ללא החזרה' }, poisson: { lam: 'קצב: מספר האירועים הממוצע' },
+    },
+    axis: { uniform: 'k, הערך', bernoulli: 'k, הצלחה היא 1 וכשלון הוא 0', binomial: 'k, מספר ההצלחות', negbin: 'k, מספר הכשלונות', geometric: 'k, מספר הניסוי של ההצלחה הראשונה', hypergeo: 'k, מספר ההצלחות', poisson: 'k, מספר האירועים' },
+    say: {
+      uniform: k => `ההסתברות לקבל בדיוק <b>${k}</b> היא`,
+      bernoulli: k => `ההסתברות ל<b>${k ? 'הצלחה' : 'כשלון'}</b> בניסוי היחיד היא`,
+      binomial: (k, P) => `ההסתברות לבדיוק <b>${count(k, 'הצלחה אחת', 'הצלחות')}</b> ${P.n === 1 ? 'בניסוי אחד' : `ב־${P.n} ניסויים`} היא`,
+      negbin: (k, P) => `ההסתברות לבדיוק <b>${count(k, 'כשלון אחד', 'כשלונות')}</b> לפני ההצלחה ${P.r === 1 ? 'הראשונה' : `ה־${P.r}`} היא`,
+      geometric: k => `ההסתברות שההצלחה הראשונה תהיה <b>בניסוי מספר ${k}</b> היא`,
+      hypergeo: (k, P) => `ההסתברות לבדיוק <b>${count(k, 'הצלחה אחת', 'הצלחות')}</b> ${P.n === 1 ? 'במשיכה אחת' : `ב־${P.n} משיכות`} היא`,
+      poisson: (k, P) => `כשהממוצע הוא ${trim(P.lam)}, ההסתברות לבדיוק <b>${count(k, 'אירוע אחד', 'אירועים')}</b> היא`,
+    },
+    oneIn: n => `בערך 1 ל־${n}`,
+    legend: 'מלא: הצלחה. ריק: כשלון.',
+    ways: n => `אחת מ־${n} דרכים שוות הסתברות להגיע לתוצאה הזאת.`, onlyWay: 'זו הדרך היחידה.',
+    oneValue: n => n === 1 ? 'הערך היחיד.' : `אחד מ־${n} ערכים שווי הסתברות.`,
+    timeline: k => k ? 'דוגמה. הזמן מתקדם לאורך הקו, וכל סימן הוא אירוע.' : 'הזמן מתקדם לאורך הקו. אף אירוע לא קורה.',
+    cannot: { value: n => `זה לא יכול לקרות: הערך הגדול ביותר הוא ${n}.`, n: n => `זה לא יכול לקרות: יש רק ${count(n, 'ניסוי אחד', 'ניסויים')}.`, draws: n => `זה לא יכול לקרות: יש רק ${count(n, 'משיכה אחת', 'משיכות')}.`,
+      p: p => `זה לא יכול לקרות כאשר ${L(`p = ${p}`)}.`, D: (need, n) => n ? `זה לא יכול לקרות: צריך ${count(need, 'הצלחה אחת', 'הצלחות')}, ובאוכלוסייה יש רק ${n}.` : 'זה לא יכול לקרות: באוכלוסייה אין הצלחות.', F: (need, n) => n ? `זה לא יכול לקרות: צריך ${count(need, 'כשלון אחד', 'כשלונות')}, ובאוכלוסייה יש רק ${n}.` : 'זה לא יכול לקרות: באוכלוסייה אין כשלונות.' },
+    strip: 'אותן עמודות, מונחות זו אחרי זו: סך הכול 1', upTo: k => `עד ${k}:`,
+    keep: 'להשאיר את העמודות להשוואה', remove: 'להסיר', poissonDots: 'נקודות פואסון, אותה תוחלת', spread: 'פיזור אופייני, תוחלת ± σ',
+    mean: 'תוחלת', gap: (g, k) => `הפער הגדול ביותר ${g}, ב־${L(`k = ${k}`)}`, gapShort: g => `פער ${g}`, hint: 'הצביעו על עמודה, או השתמשו במקשי החצים',
+    facts: { mean: 'תוחלת E[X]', variance: `שונות ${L('Var(X)')}`, sd: 'סטיית תקן σ', mode: 'שכיח', support: 'תומך', tail: k => `ההסתברות מעבר ל־${k}, לא מצוירת` },
+    all: 'כולם שווים', and: (a, b) => `${a} ו־${b}`,
+    formula: 'הנוסחה (PMF)', pmf: 'PMF היא פונקציית ההסתברות: הכלל שקובע את הגובה של כל עמודה.',
+    convention: {
+      geometric: 'כאן X סופר ניסויים, כולל הניסוי שהצליח. יש ספרים שסופרים רק את הכשלונות שלפניו, כלומר אחד פחות.',
+      negbin: `כאן X סופר כשלונות. יש ספרים שסופרים את כל הניסויים, כלומר r יותר. כאשר ${L('r = 1')} זהו הפילוג הגיאומטרי, מוזז צעד אחד שמאלה.`,
+    },
+    notes: {
+      bar: k => ['עמודה אחת, מספר אחד בדיוק.', `העמודה הלבנה היא ההסתברות לבדיוק ${count(k, 'הצלחה אחת', 'הצלחות')}: לא יותר ולא פחות. הצביעו על העמודות האחרות. מה ההסתברות של המספר הסביר ביותר?`],
+      mode: (k, p) => ['גם המספר הסביר ביותר לא כל כך סביר.', `אין עמודה גבוהה מזו של ${k}, אבל ההסתברות שלה היא רק ${p}. ברוב הפעמים יוצא מספר אחר.`],
+      half: (k, p) => ['המספר הזה לוקח לפחות חצי מההסתברות.', `ההסתברות לבדיוק ${count(k, 'הצלחה אחת', 'הצלחות')} היא ${p}. שאר המספרים מתחלקים במה שנשאר.`],
+      certain: P => ['רק מספר אחד אפשרי.', `כאשר ${L(`p = ${P.p}`)} כל ניסוי ${P.p ? 'מצליח' : 'נכשל'}, ולכן עמודה אחת מחזיקה את כל ההסתברות, 1.`],
+      sum: ['סכום כל העמודות הוא 1.', 'תמיד יוצא אחד מהמספרים האלה, ולכן יחד הם מתחלקים בהסתברות כוללת של 1. הפס שמתחת לגרף מראה את אותן עמודות, מונחות זו אחרי זו. מה יקרה לסכום אם p יגדל?'],
+      shift: P => [P.p > 0.5 ? 'כשהצלחה סבירה, הגבעה מימין.' : P.p < 0.5 ? 'כשהצלחה לא סבירה, הגבעה משמאל.' : 'כשהסיכויים שווים, הגבעה באמצע.',
+        `הסכום הוא עדיין 1. התוחלת, ${np(P)}, היא נקודת האיזון: אילו הנחנו את העמודות על קרש, הוא היה מתאזן על המשולש. ${P.p <= 0.1 && P.n >= 20 ? 'עכשיו הציגו את נקודות פואסון שמתחת לגרף.' : 'ומה אם הצלחה נדירה, אבל מנסים הרבה פעמים?'}`],
+      near: (P, g) => ['הנקודות נוחתות כמעט על העמודות.', `הנקודות הירוקות הן פילוג פואסון. הוא צריך רק מספר אחד, התוחלת: ${np(P)}. הפער הגדול ביותר הוא ${g}. עכשיו הגדילו את p: האם ההתאמה נשמרת?`],
+      mid: (P, g) => ['קרוב, אבל לא אותו דבר.', `נקודות פואסון משתמשות רק בתוחלת, ${np(P)}. הפער הגדול ביותר הוא ${g}. ההתאמה הטובה ביותר היא כאשר p קרוב ל־0.`],
+      far: (P, g) => ['הנקודות מפספסות את העמודות.', `לפילוג פואסון יש אותה תוחלת, ${trim(P.n * P.p)}, אבל הוא רחב יותר. הפער הגדול ביותר הוא ${g}. פואסון מחליף את הבינומי רק כשהצלחה נדירה, וכאן ${L(`p = ${trim(P.p)}`)}.`],
+      uniform: P => P.n === 1 ? ['רק ערך אחד אפשרי.', 'העמודה שלו מחזיקה את כל ההסתברות, 1. הגדילו את n וההסתברות תתחלק.'] : ['כל העמודות באותו גובה.', `לכל ${P.n} הערכים אותה הסתברות, ולכן כל אחד מקבל ${L(`1/${P.n}`)} מהסכום. ככל שיש יותר ערכים, העמודות נמוכות יותר, כי הן עדיין מתחלקות בסכום של 1.`],
+      bernoulli: P => P.p === 0 || P.p === 1 ? ['לא נשאר ספק.', `כאשר ${L(`p = ${P.p}`)} הניסוי תמיד ${P.p ? 'מצליח' : 'נכשל'}, ולכן עמודה אחת מחזיקה את כל ההסתברות, 1.`] : ['ניסוי אחד, שתי עמודות.', `הצלחה נחשבת 1 וכשלון 0. התוחלת היא ${L(`p = ${trim(P.p)}`)}, ערך ששום ניסוי בודד לא יכול לתת. חברו n ניסויים כאלה ותקבלו את הבינומי.`],
+      negbin: P => [P.r === 1 ? 'מחכים להצלחה הראשונה.' : `מחכים להצלחה מספר ${P.r}.`, 'כל עמודה היא מספר הכשלונות שבדרך. כאשר p קטן יותר יש יותר כשלונות, והעמודות נפרשות ימינה. שום מספר כשלונות אינו בלתי אפשרי, רק מאוד לא סביר.'],
+      geometric: P => ['הניסוי הראשון הוא תמיד הסביר ביותר.', `כל עמודה היא פי ${trim(1 - P.p)} מזו שלפניה, כי עוד ניסוי אחד חייב להיכשל. ובכל זאת ההמתנה הממוצעת ארוכה מניסוי אחד: ${L(`1/p ${eq(1 / P.p)}`)}.`],
+      hypergeo: P => P.D === 0 ? ['רק תוצאה אחת אפשרית.', 'אין באוכלוסייה הצלחות למשוך.'] : P.D === P.N ? ['רק תוצאה אחת אפשרית.', 'כל האוכלוסייה היא הצלחות.'] : P.n === P.N ? ['רק תוצאה אחת אפשרית.', 'מושכים את כל האוכלוסייה, ולכן מקבלים את כל ההצלחות שבה.']
+        : P.n === 1 ? ['משיכה אחת היא ניסוי אחד.', `הסתברות ההצלחה היא ${L(`D/N ${eq(P.D / P.N)}`)}. הגדילו את n: אז כל משיכה משנה את מה שנשאר לבאה אחריה.`]
+        : ['כל משיכה משנה את מה שנשאר.', `שום דבר לא מוחזר, ולכן המשיכות תלויות זו בזו. עם החזרה זה היה בינומי עם ${L(`p = D/N ${eq(P.D / P.N)}`)} ו־${L(`σ ${eq(sdBack(P))}`)}. כאן σ קטנה יותר: ${trim(sdOf('hypergeo', P))}.`],
+      poisson: P => ['רק הממוצע קבוע.', `בממוצע מספר האירועים הוא ${trim(P.lam)}, וכל מספר מ־0 ומעלה אפשרי. השונות שווה לתוחלת, ולכן λ גדול יותר נותן גבעה רחבה יותר.`],
+    },
+  },
 };
-function fmtp(v) { return (Math.round(v * 100) / 100).toString(); }
+/* The maths inside a definition stays left-to-right; its words are untouched. */
+const definitionHtml = s => s.replace(/\{[^}]*\}|1\/n|X=[01]|Bin\(n,p\) ≈ Pois\(np\)|r-th/g, m => `<bdi dir="ltr">${m}</bdi>`);
 
-// initialise params for a distribution
-function initParams(id) {
-  const P = {};
-  DISTS[id].params.forEach(pr => P[pr.key] = pr.val);
-  return P;
+/* ──── State ──── */
+const $ = id => document.getElementById(id);
+const chart = $('chart'), strip = $('strip'), ctx = chart.getContext('2d'), sctx = strip.getContext('2d');
+const state = { dist: 'binomial', P: { n: 10, p: 0.5 }, k: 7, topic: 'bar', poisson: false, spread: false, kept: null, lang: 'en' };
+let words = WORDS.en, now = null;          // now: everything computed from the state
+const defaults = id => Object.fromEntries(DISTS[id].params.map(q => [q.key, q.val]));
+const sdOf = (id, P) => Math.sqrt(Math.max(0, DISTS[id].variance(P)));
+const sdBack = P => Math.sqrt(P.n * (P.D / P.N) * (1 - P.D / P.N));     // the same draws with replacement
+const BINOMIAL = { n: 10, p: 0.5 };
+const TRY = {
+  bar: { P: BINOMIAL, k: 7, topic: 'bar' },
+  sum: { P: BINOMIAL, k: 10, topic: 'sum', run: true },
+  shift: { P: { n: 10, p: 0.8 }, k: 7, topic: 'shift', kept: BINOMIAL },
+  rare: { P: { n: 100, p: 0.02 }, k: 2, topic: 'poisson', poisson: true },
+};
+
+/* The stretch of k worth drawing: everything, or up to where less than 0.0005 is left, rounded up to a multiple of 5. */
+function rangeOf(id, P, fit) {
+  const d = DISTS[id], lo = d.lo(P), end = d.hi(P);
+  if (d.axis) return d.axis(P);
+  if (isFinite(end) && !fit) return [lo, end];
+  let k = lo, sum = d.pmf(lo, P);
+  while (k < Math.min(end, 2000) && 1 - sum > 0.0005) sum += d.pmf(++k, P);
+  return [lo, Math.max(5, Math.ceil(k / 5) * 5)];
 }
+function barsOf(id, P, [lo, hi]) { const m = new Map(); for (let k = lo; k <= hi; k++) m.set(k, DISTS[id].pmf(k, P)); return m; }
 
-// ════════════════════════════════════════════════════════════
-//  BAR COMPUTATION
-// ════════════════════════════════════════════════════════════
-const MAX_BARS = 80;
-function computeBars(id, P) {
-  const d = DISTS[id];
-  if (d.constrain) d.constrain(P);
-  const lo = d.lo(P);
-  let hi = d.hi(P);
-  const bars = [];
-  if (isFinite(hi)) {
-    for (let k = lo; k <= hi && bars.length < MAX_BARS * 2; k++) bars.push({ k, p: d.pmf(k, P) });
-  } else {
-    let cum = 0, k = lo;
-    while (bars.length < MAX_BARS && k < lo + 5000) {
-      const p = d.pmf(k, P);
-      bars.push({ k, p });
-      cum += p;
-      if (cum > 0.9995 && p < 0.0004 && k >= d.mean(P)) break;
-      k++;
-    }
+function compute() {
+  const { dist, P } = state, d = DISTS[dist], withDots = state.poisson && dist === 'binomial', lam = withDots ? P.n * P.p : 0;
+  const ranges = [rangeOf(dist, P, withDots)];
+  if (withDots) ranges.push(lam ? rangeOf('poisson', { lam }) : [0, 5]);
+  if (state.kept) ranges.push(rangeOf(state.kept.dist, state.kept.P, withDots));
+  const range = [Math.min(...ranges.map(r => r[0])), Math.max(...ranges.map(r => r[1]))];
+  const bars = barsOf(dist, P, range), dots = new Map();
+  let gap = 0, gapK = 0;
+  if (withDots) for (let k = 0; k <= Math.max(range[1], P.n); k++) {
+    const q = poissonPmf(k, lam), g = Math.abs(q - d.pmf(k, P));
+    if (k <= range[1]) dots.set(k, q);
+    if (g > gap) { gap = g; gapK = k; }
   }
-  const mass = bars.reduce((s, b) => s + b.p, 0);
-  return { bars, truncated: 1 - mass > 0.002, shownMass: mass };
+  const kept = state.kept && { bars: barsOf(state.kept.dist, state.kept.P, range), mean: DISTS[state.kept.dist].mean(state.kept.P), sym: DISTS[state.kept.dist].sym(state.kept.P) };
+  const top = Math.max(...bars.values()), modes = [...bars].filter(([, p]) => p > top * (1 - 1e-9)).map(([k]) => k);
+  let drawn = 0; for (const p of bars.values()) drawn += p;
+  return { d, range, bars, dots, kept, gap, gapK, top, modes, tail: Math.max(0, 1 - drawn), mean: d.mean(P), sd: sdOf(dist, P) };
+}
+const upTo = k => { let s = 0; for (const [j, p] of now.bars) if (j <= k) s += p; return Math.min(1, s); };
+
+/* ──── Words that depend on the state ──── */
+function noteNow() {
+  const { dist, P, k, topic } = state, n = words.notes;
+  if (dist !== 'binomial') return n[dist](P);
+  if (P.p === 0 || (P.p === 1 && topic !== 'poisson')) return n.certain(P);
+  if (topic === 'sum') return n.sum;
+  if (topic === 'shift') return n.shift(P);
+  if (topic === 'poisson') { const r = now.gap / now.top, g = prob(now.gap); return r < 0.025 ? n.near(P, g) : r < 0.11 ? n.mid(P, g) : n.far(P, g); }
+  if (!now.modes.includes(k)) return n.bar(k);
+  return now.top < 0.5 - 1e-12 ? n.mode(k, prob(now.top)) : n.half(k, prob(now.top));
 }
 
-// ════════════════════════════════════════════════════════════
-//  ANIMATION STATE  (smooth morph between distributions)
-// ════════════════════════════════════════════════════════════
-let cur = {}, tgt = {};
-let ymaxCur = 0.5, ymaxTgt = 0.5;
-let meanCur = 0, meanTgt = 0, sdCur = 0, sdTgt = 0;
-let running = false;
+function sayNow() {
+  const p = now.d.pmf(state.k, state.P), extra = p > 0 ? inWords(p) : '';
+  return `${words.say[state.dist](state.k, state.P)} <strong class="ltr${tiny(prob(p))}">${prob(p)}</strong>${extra ? ` (${extra})` : ''}`;
+}
 
-function setTarget() {
-  const d = DISTS[state.dist];
-  const { bars } = computeBars(state.dist, state.P);
-  tgt = {};
-  let mx = 0;
-  bars.forEach(b => { tgt[b.k] = b.p; if (b.p > mx) mx = b.p; });
-  // overlay (Poisson approx) contributes to ymax so nothing clips
-  if (state.overlayOn && state.dist === 'binomial') {
-    const lam = state.P.n * state.P.p;
-    bars.forEach(b => { const pp = Math.exp(b.k * Math.log(lam) - lam - lgamma(b.k + 1)); if (pp > mx) mx = pp; });
+/* One example of the picked result: k successes scattered among the tries. */
+const scatter = i => { const s = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); };
+const chosen = (n, k) => new Set([...Array(n).keys()].sort((a, b) => scatter(a) - scatter(b)).slice(0, k));
+function wayNow() {
+  const { dist, P, k } = state, possible = now.d.pmf(k, P) > 0;
+  let row = null, text = '', ways = 1;
+  if (!possible) {
+    const c = words.cannot;
+    if (dist === 'uniform') return ['', c.value(P.n)];
+    if (dist === 'hypergeo') return ['', k > P.n ? c.draws(P.n) : k > P.D ? c.D(k, P.D) : c.F(P.n - k, P.N - P.D)];
+    return ['', k > P.n ? c.n(P.n) : c.p(P.p)];
   }
-  if (state.pinned) Object.values(state.pinned.bars).forEach(v => { if (v > mx) mx = v; });
-  ymaxTgt = Math.max(0.02, mx * 1.18);
-  meanTgt = d.mean(state.P);
-  sdTgt = Math.sqrt(Math.max(0, d.variance(state.P)));
-  kick();
-}
-
-function kick() { if (!running) { running = true; requestAnimationFrame(loop); } }
-
-function loop() {
-  const f = 0.22;
-  let moving = false;
-  const keys = new Set([...Object.keys(cur), ...Object.keys(tgt)]);
-  keys.forEach(kk => {
-    const t = tgt[kk] || 0, c = cur[kk] || 0;
-    const nc = c + (t - c) * f;
-    if (Math.abs(t - c) > 1e-5) moving = true;
-    if (nc < 1e-6 && !tgt[kk]) delete cur[kk]; else cur[kk] = nc;
-  });
-  const lerp = (a, b) => a + (b - a) * f;
-  if (Math.abs(ymaxTgt - ymaxCur) > 1e-4) moving = true;
-  if (Math.abs(meanTgt - meanCur) > 1e-3) moving = true;
-  ymaxCur = lerp(ymaxCur, ymaxTgt); meanCur = lerp(meanCur, meanTgt); sdCur = lerp(sdCur, sdTgt);
-  draw();
-  if (moving) requestAnimationFrame(loop); else running = false;
-}
-
-// ════════════════════════════════════════════════════════════
-//  CANVAS / DRAW
-// ════════════════════════════════════════════════════════════
-const canvas = document.getElementById('chart');
-const ctx = canvas.getContext('2d');
-const tooltip = document.getElementById('tooltip');
-let W, H;
-const PAD = { l: 62, r: 30, t: 76, b: 54 };
-
-function resize() {
-  const a = canvas.parentElement;
-  canvas.width = a.clientWidth * devicePixelRatio;
-  canvas.height = a.clientHeight * devicePixelRatio;
-  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
-  W = a.clientWidth; H = a.clientHeight;
-  draw();
-}
-window.addEventListener('resize', resize);
-
-// domain of integer k values currently on screen
-function domain() {
-  const ks = new Set();
-  Object.keys(cur).forEach(k => { if (cur[k] > 1e-4) ks.add(+k); });
-  Object.keys(tgt).forEach(k => ks.add(+k));
-  if (state.pinned) Object.keys(state.pinned.bars).forEach(k => ks.add(+k));
-  if (ks.size === 0) return { kmin: 0, kmax: 1 };
-  const arr = [...ks];
-  return { kmin: Math.min(...arr), kmax: Math.max(...arr) };
-}
-
-function xFor(k, kmin, slot) { return PAD.l + (k - kmin + 0.5) * slot; }
-
-let lastGeom = null;
-function draw() {
-  if (!W) return;
-  ctx.clearRect(0, 0, W, H);
-  const plotW = W - PAD.l - PAD.r, plotH = H - PAD.t - PAD.b;
-  const baseY = PAD.t + plotH;
-  const { kmin, kmax } = domain();
-  const nSlots = kmax - kmin + 1;
-  const slot = plotW / nSlots;
-  const barW = Math.min(slot * 0.72, 46);
-  lastGeom = { kmin, kmax, slot, baseY, plotH, plotW };
-
-  // ── grid lines + y axis (probability) ──
-  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
-  ctx.fillStyle = '#555';
-  ctx.font = '10px JetBrains Mono';
-  ctx.textAlign = 'right';
-  const yTicks = 5;
-  for (let i = 0; i <= yTicks; i++) {
-    const v = ymaxCur * i / yTicks;
-    const y = baseY - (v / ymaxCur) * plotH;
-    ctx.beginPath(); ctx.moveTo(PAD.l, y); ctx.lineTo(W - PAD.r, y); ctx.stroke();
-    ctx.fillText(v.toFixed(2), PAD.l - 9, y + 3);
+  if (dist === 'poisson') {
+    const xs = Array.from({ length: k }, (_, i) => 6 + 268 * scatter(i + 3));
+    return [`<svg viewBox="0 0 280 18"><path d="M1 9H279" stroke="#6d7090" stroke-width="1.5"/>${xs.map(x => `<path d="M${x.toFixed(1)} 2V16" stroke="#fff" stroke-width="2.5"/>`).join('')}</svg>`, words.timeline(k)];
   }
-  // axis labels
-  ctx.save();
-  ctx.translate(16, PAD.t + plotH / 2); ctx.rotate(-Math.PI / 2);
-  ctx.fillStyle = '#666'; ctx.font = '12px "Source Serif 4", serif'; ctx.textAlign = 'center';
-  ctx.fillText('P(X = k)', 0, 0);
-  ctx.restore();
-  ctx.fillStyle = '#666'; ctx.font = '13px "Source Serif 4", serif'; ctx.textAlign = 'center';
-  ctx.fillText('k', PAD.l + plotW / 2, H - 14);
-
-  // ── std-dev band ──
-  if (sdCur > 0 && isFinite(meanCur)) {
-    const xL = xFor(meanCur - sdCur, kmin, slot) - slot / 2;
-    const xR = xFor(meanCur + sdCur, kmin, slot) - slot / 2;
-    ctx.fillStyle = 'rgba(251,191,36,0.05)';
-    ctx.fillRect(Math.max(PAD.l, xL), PAD.t, Math.min(W - PAD.r, xR) - Math.max(PAD.l, xL), plotH);
+  if (dist === 'uniform') { row = Array.from({ length: P.n }, (_, i) => i + 1 === k); text = words.oneValue(P.n); }
+  else {
+    if (dist === 'bernoulli') row = [k === 1];
+    if (dist === 'binomial') { const on = chosen(P.n, k); row = Array.from({ length: P.n }, (_, i) => on.has(i)); ways = choose(P.n, k); }
+    if (dist === 'hypergeo') { const on = chosen(P.n, k); row = Array.from({ length: P.n }, (_, i) => on.has(i)); ways = choose(P.n, k); }
+    if (dist === 'geometric') row = Array.from({ length: k }, (_, i) => i === k - 1);
+    if (dist === 'negbin') { const on = chosen(k + P.r - 1, P.r - 1); row = Array.from({ length: k + P.r }, (_, i) => on.has(i) || i === k + P.r - 1); ways = choose(k + P.r - 1, P.r - 1); }
+    text = words.legend + (dist === 'bernoulli' ? '' : ' ' + (ways === 1 ? words.onlyWay : words.ways(ways < 1e6 ? ways.toLocaleString('en') : sci(ways))));
   }
-
-  // ── pinned ghost bars (behind) ──
-  if (state.pinned) {
-    Object.keys(state.pinned.bars).forEach(kk => {
-      const k = +kk, p = state.pinned.bars[kk];
-      const x = xFor(k, kmin, slot);
-      const h = (p / ymaxCur) * plotH;
-      ctx.fillStyle = 'rgba(168,140,255,0.10)';
-      ctx.strokeStyle = 'rgba(168,140,255,0.55)';
-      ctx.lineWidth = 1.2;
-      roundRect(x - barW / 2, baseY - h, barW, h, 3);
-      ctx.fill(); ctx.stroke();
-    });
-  }
-
-  // ── main PMF bars ──
-  const keys = Object.keys(cur);
-  keys.forEach(kk => {
-    const k = +kk, p = cur[kk];
-    if (p < 1e-5) return;
-    const x = xFor(k, kmin, slot);
-    const h = (p / ymaxCur) * plotH;
-    const hot = state.hoverK === k;
-    const grad = ctx.createLinearGradient(0, baseY - h, 0, baseY);
-    if (hot) { grad.addColorStop(0, '#9db4ff'); grad.addColorStop(1, 'rgba(108,138,255,0.55)'); }
-    else { grad.addColorStop(0, '#6c8aff'); grad.addColorStop(1, 'rgba(108,138,255,0.32)'); }
-    ctx.fillStyle = grad;
-    roundRect(x - barW / 2, baseY - h, barW, h, 3);
-    ctx.fill();
-    if (hot) { ctx.strokeStyle = '#cdd8ff'; ctx.lineWidth = 1.4; ctx.stroke(); }
-  });
-
-  // ── value labels on top (only when few bars) ──
-  if (nSlots <= 15) {
-    ctx.fillStyle = 'rgba(205,205,225,0.8)';
-    ctx.font = '10px JetBrains Mono'; ctx.textAlign = 'center';
-    keys.forEach(kk => {
-      const k = +kk, p = cur[kk];
-      if (p < 1e-4) return;
-      const x = xFor(k, kmin, slot);
-      const h = (p / ymaxCur) * plotH;
-      ctx.fillText((tgt[kk] !== undefined ? tgt[kk] : p).toFixed(3), x, baseY - h - 7);
-    });
-  }
-
-  // ── Poisson approximation overlay (binomial) ──
-  if (state.overlayOn && state.dist === 'binomial') {
-    const lam = state.P.n * state.P.p;
-    const pts = [];
-    for (let k = kmin; k <= kmax; k++) {
-      const pp = Math.exp(k * Math.log(lam) - lam - lgamma(k + 1));
-      pts.push({ x: xFor(k, kmin, slot), y: baseY - (pp / ymaxCur) * plotH });
-    }
-    ctx.strokeStyle = 'rgba(52,211,153,0.85)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    pts.forEach((pt, i) => i ? ctx.lineTo(pt.x, pt.y) : ctx.moveTo(pt.x, pt.y));
-    ctx.stroke();
-    ctx.fillStyle = '#34d399';
-    pts.forEach(pt => { ctx.beginPath(); ctx.arc(pt.x, pt.y, 3, 0, 7); ctx.fill(); });
-  }
-
-  // ── x tick labels ──
-  ctx.fillStyle = '#777'; ctx.font = '10px JetBrains Mono'; ctx.textAlign = 'center';
-  const step = nSlots <= 22 ? 1 : Math.ceil(nSlots / 18);
-  for (let k = kmin; k <= kmax; k += step) {
-    ctx.fillText(k, xFor(k, kmin, slot), baseY + 18);
-  }
-
-  // ── mean line ──
-  if (isFinite(meanCur)) {
-    const mx = xFor(meanCur, kmin, slot) - slot / 2;
-    if (mx >= PAD.l - 2 && mx <= W - PAD.r + 2) {
-      ctx.strokeStyle = 'rgba(251,191,36,0.85)';
-      ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
-      ctx.beginPath(); ctx.moveTo(mx, PAD.t - 6); ctx.lineTo(mx, baseY); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = '#fbbf24'; ctx.font = '600 11px JetBrains Mono'; ctx.textAlign = 'center';
-      ctx.fillText('μ = ' + meanCur.toFixed(2), mx, PAD.t - 12);
-    }
-  }
+  const size = row.length <= 20 ? 14 : row.length <= 50 ? 10 : row.length <= 120 ? 7 : 4;
+  return [`<span class="dots" style="--d:${size}px">${row.map(on => on ? '<i class="on"></i>' : '<i></i>').join('')}</span>`, text];
 }
 
-function roundRect(x, y, w, h, r) {
-  if (h < 0.5) h = 0.5;
-  r = Math.min(r, w / 2, h);
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, 0);
-  ctx.arcTo(x, y + h, x, y, 0);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-
-// ════════════════════════════════════════════════════════════
-//  HOVER / TOOLTIP
-// ════════════════════════════════════════════════════════════
-canvas.addEventListener('mousemove', e => {
-  if (!lastGeom) return;
-  const rect = canvas.getBoundingClientRect();
-  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
-  const { kmin, kmax, slot, baseY, plotH } = lastGeom;
-  const k = Math.round((mx - PAD.l) / slot - 0.5) + kmin;
-  if (k >= kmin && k <= kmax && tgt[k] !== undefined && my < baseY + 4 && my > PAD.t - 30) {
-    state.hoverK = k;
-    // cumulative up to k
-    let cdf = 0;
-    Object.keys(tgt).forEach(j => { if (+j <= k) cdf += tgt[j]; });
-    const p = tgt[k];
-    tooltip.innerHTML = `<span class="tt-k">k = ${k}</span><br>` +
-      `<span class="tt-p">P(X=${k}) = ${fmtProb(p)}</span><br>` +
-      `<span class="tt-cdf">P(X≤${k}) = ${cdf.toFixed(4)}</span>`;
-    tooltip.classList.add('visible');
-    let tx = mx + 16, ty = my - 10;
-    if (tx > W - 160) tx = mx - 150;
-    tooltip.style.left = tx + 'px';
-    tooltip.style.top = ty + 'px';
-    draw();
-  } else if (state.hoverK !== null) {
-    state.hoverK = null; tooltip.classList.remove('visible'); draw();
-  }
-});
-canvas.addEventListener('mouseleave', () => {
-  if (state.hoverK !== null) { state.hoverK = null; tooltip.classList.remove('visible'); draw(); }
-});
-function fmtProb(p) {
-  if (p === 0) return '0';
-  if (p < 0.0001) return p.toExponential(2);
-  return p.toFixed(4);
-}
-
-// ════════════════════════════════════════════════════════════
-//  SIDEBAR BUILDERS
-// ════════════════════════════════════════════════════════════
-function buildDistList() {
-  const wrap = document.getElementById('dist-list');
-  wrap.innerHTML = '';
-  ORDER.forEach(id => {
-    const d = DISTS[id];
-    const b = document.createElement('button');
-    b.className = 'dist-btn' + (id === state.dist ? ' active' : '');
-    b.innerHTML = `<div class="db-top"><span class="db-en">${d.en}</span><span class="db-sym">${d.sym(initParams(id))}</span></div><span class="db-he">${d.he}</span>`;
-    b.onclick = () => selectDist(id);
-    wrap.appendChild(b);
-  });
-}
-
-function buildParams() {
-  const wrap = document.getElementById('params');
-  wrap.innerHTML = '';
-  DISTS[state.dist].params.forEach(pr => {
-    const f = document.createElement('div');
-    f.className = 'field';
-    f.innerHTML = `<label><span class="pname">${pr.name}</span> <span class="pdesc">${pr.desc}</span> <span class="field-value" id="pv-${pr.key}"></span></label>
-      <input type="range" id="pr-${pr.key}" min="${pr.min}" max="${pr.max}" step="${pr.step}" value="${state.P[pr.key]}">`;
-    wrap.appendChild(f);
-    const input = f.querySelector('input');
-    input.addEventListener('input', () => {
-      let v = parseFloat(input.value);
-      state.P[pr.key] = v;
-      onParamChange();
-    });
-  });
-  syncParamLabels();
-}
-
-function syncParamLabels() {
-  const d = DISTS[state.dist];
-  // dynamic constraint for hypergeometric: D,n cannot exceed N
-  if (d.constrain) d.constrain(state.P);
-  d.params.forEach(pr => {
-    const lbl = document.getElementById('pv-' + pr.key);
-    const inp = document.getElementById('pr-' + pr.key);
-    if (!lbl) return;
-    // hypergeometric: cap D and n sliders at N
-    if (state.dist === 'hypergeo' && (pr.key === 'D' || pr.key === 'n')) {
-      inp.max = state.P.N;
-    }
-    if (inp && +inp.value !== state.P[pr.key]) inp.value = state.P[pr.key];
-    let txt = state.P[pr.key];
-    if (pr.key === 'p') txt = fmtp(state.P.p);
-    if (pr.key === 'lam') txt = state.P.lam.toFixed(1);
-    lbl.textContent = txt;
-  });
-}
-
-function buildToggles() {
-  const wrap = document.getElementById('toggles');
-  wrap.innerHTML = '';
-  const ov = DISTS[state.dist].overlay;
-  if (ov) {
-    const lab = document.createElement('label');
-    lab.className = 'checkbox-field';
-    lab.innerHTML = `<input type="checkbox" id="overlay-ck" ${state.overlayOn ? 'checked' : ''}> <span>show <span class="ck-sym">${ov.sym}</span> approximation</span>`;
-    wrap.appendChild(lab);
-    lab.querySelector('input').addEventListener('change', e => { state.overlayOn = e.target.checked; setTarget(); buildLegend(); });
-  } else {
-    wrap.innerHTML = `<div style="font-size:11px;color:#555;line-height:1.5;">Pin the current curve, then change parameters to compare against the frozen <span style="color:#a88cff;">ghost</span>.</div>`;
-  }
-}
-
-function buildStats() {
-  const d = DISTS[state.dist];
-  const P = state.P;
-  const mean = d.mean(P), v = d.variance(P), sd = Math.sqrt(Math.max(0, v));
-  // mode = argmax of pmf over shown bars
-  const { bars, truncated, shownMass } = computeBars(state.dist, P);
-  let mode = bars.length ? bars[0].k : 0, mp = -1;
-  bars.forEach(b => { if (b.p > mp) { mp = b.p; mode = b.k; } });
-  const lo = d.lo(P), hi = d.hi(P);
-  const supp = isFinite(hi) ? `{${lo}, …, ${hi}}` : `{${lo}, ${lo + 1}, ${lo + 2}, …}`;
-  const wrap = document.getElementById('stats');
-  wrap.innerHTML =
-    statCell('E[X]', 'μ', 'תוחלת', mean.toFixed(3)) +
-    statCell('Var(X)', 'σ²', 'שונות', v.toFixed(3)) +
-    statCell('Std', 'σ', 'ס.ת.', sd.toFixed(3)) +
-    statCell('Mode', '', 'שכיח', mode) +
-    `<div class="stat wide"><div class="s-label"><span>Support</span><span class="s-he">תומך</span></div><div class="s-val s-sym" style="font-size:13px;">${supp}</div></div>` +
-    (truncated ? `<div class="stat wide"><div class="s-label"><span>Tail beyond chart</span></div><div class="s-val" style="font-size:12px;color:#c08a8a;">+${(1 - shownMass).toExponential(2)} mass not shown</div></div>` : '');
-}
-function statCell(label, sym, he, val) {
-  return `<div class="stat"><div class="s-label"><span>${label}</span><span class="s-he">${he}</span></div><div class="s-val"><span class="s-sym">${sym ? sym + ' = ' : ''}</span>${val}</div></div>`;
-}
-
-function buildFormula() {
-  const d = DISTS[state.dist];
-  document.getElementById('formula-general').innerHTML = d.general;
-  document.getElementById('formula-live').textContent = d.live(state.P);
-  document.getElementById('he-note').textContent = d.note;
-}
-
-function buildLegend() {
-  const wrap = document.getElementById('legend');
-  let html = `<div class="leg-item"><span class="leg-swatch" style="background:#6c8aff;"></span>p<sub style="font-style:italic;font-family:serif;">X</sub>(k)</div>`;
-  html += `<div class="leg-item"><span class="leg-line" style="border-color:#fbbf24;"></span>mean μ</div>`;
-  if (state.overlayOn && state.dist === 'binomial')
-    html += `<div class="leg-item"><span class="leg-swatch" style="background:#34d399;border-radius:50%;width:11px;height:11px;"></span>Pois(np)</div>`;
-  if (state.pinned)
-    html += `<div class="leg-item"><span class="leg-swatch" style="background:transparent;border:1.5px solid #a88cff;"></span>pinned ${state.pinned.sym}</div>`;
-  wrap.innerHTML = html;
-}
-
-function buildTitle() {
-  const d = DISTS[state.dist];
-  document.getElementById('ct-en').textContent = d.en;
-  document.getElementById('ct-he').textContent = d.he;
-  document.getElementById('ct-sym').textContent = d.sym(state.P);
-}
-
-// ════════════════════════════════════════════════════════════
-//  EVENTS
-// ════════════════════════════════════════════════════════════
-function selectDist(id) {
-  if (id === state.dist) return;
-  state.dist = id;
-  state.P = initParams(id);
-  state.overlayOn = false;
-  state.hoverK = null;
-  state.pinned = null;
-  document.getElementById('clear-pin-btn').disabled = true;
-  buildDistList(); buildParams(); buildToggles(); refresh();
-}
-
-function onParamChange() {
-  syncParamLabels();
-  refresh();
-}
+/* ──── Putting it on the page ──── */
+const written = new Map(), html = (el, s) => { if (written.get(el) !== s) { el.innerHTML = s; written.set(el, s); } };
 
 function refresh() {
-  buildFormula(); buildStats(); buildTitle(); buildLegend();
-  setTarget();
+  DISTS[state.dist].constrain?.(state.P);
+  now = compute();
+  state.k = Math.max(now.range[0], Math.min(now.range[1], state.k));
+  const { dist, P } = state, f = words.facts, d = now.d;
+  $('sym').textContent = d.sym(P);
+  html($('definition'), definitionHtml(words.definitions[dist]));
+  document.querySelectorAll('#tabs button').forEach(b => {
+    b.setAttribute('aria-pressed', b.dataset.id === dist);
+    if (b.dataset.id !== dist) return;
+    const at = b.getBoundingClientRect(), box = $('tabs').getBoundingClientRect();       // on a phone the row scrolls sideways
+    if (at.left < box.left || at.right > box.right) $('tabs').scrollLeft += (at.left + at.right - box.left - box.right) / 2;
+  });
+  document.querySelectorAll('#try button').forEach(b => {
+    const t = TRY[b.dataset.id], match = dist === 'binomial' && state.topic === t.topic && P.n === t.P.n && P.p === t.P.p && state.poisson === !!t.poisson
+      && (t.kept ? state.kept?.P.n === t.kept.n && state.kept?.P.p === t.kept.p : !state.kept);
+    b.setAttribute('aria-pressed', match);
+  });
+  for (const q of d.params) {
+    const v = P[q.key], range = $('r-' + q.key), box = $('n-' + q.key), max = d.constrain && q.key !== 'N' ? P.N : q.max;
+    range.max = box.max = max; range.value = v;
+    range.style.setProperty('--p', `calc(10px + (100% - 20px) * ${(v - q.min) / (max - q.min || 1)})`);
+    if (document.activeElement !== box) box.value = trim(v);
+  }
+  const lo = d.lo(P), hi = d.hi(P);
+  const support = isFinite(hi) ? (hi - lo < 4 ? Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).join(', ') : `${lo}, …, ${hi}`) : `${lo}, ${lo + 1}, ${lo + 2}, …`;
+  const modes = now.modes.length > 2 ? words.all : now.modes.length === 2 ? words.and(...now.modes) : now.modes[0];
+  html($('facts'), [[f.mean, trim(now.mean, 3)], [f.variance, trim(d.variance(P), 3)], [f.sd, trim(now.sd, 3)], [f.mode, modes, true], [f.support, `{${support}}`], ...(now.tail > 1e-9 ? [[f.tail(now.range[1]), prob(now.tail)]] : [])]
+    .map(([a, b, free]) => `<dt>${a}</dt><dd class="${free ? '' : 'ltr'}${tiny(b)}">${b}</dd>`).join(''));
+  $('kept').hidden = !state.kept;
+  if (state.kept) $('kept-sym').textContent = now.kept.sym;
+  $('poisson-row').hidden = dist !== 'binomial';
+  $('poisson').checked = state.poisson; $('spread').checked = state.spread;
+  html($('convention'), words.convention[dist] || '');
+  pickChanged();
+  glide();
 }
 
-document.getElementById('pin-btn').addEventListener('click', () => {
-  const { bars } = computeBars(state.dist, state.P);
-  const obj = {};
-  bars.forEach(b => obj[b.k] = b.p);
-  state.pinned = { bars: obj, sym: DISTS[state.dist].sym(state.P), color: '#a88cff' };
-  document.getElementById('clear-pin-btn').disabled = false;
-  buildLegend(); setTarget();
-});
-document.getElementById('clear-pin-btn').addEventListener('click', () => {
-  state.pinned = null;
-  document.getElementById('clear-pin-btn').disabled = true;
-  buildLegend(); setTarget();
+/* The part that changes when only the picked bar changes. */
+function pickChanged() {
+  const { k, P } = state, p = now.d.pmf(k, P), [head, rest] = noteNow(), [dots, way] = wayNow();
+  html($('note'), `<b>${head}</b> ${rest}`);
+  html($('say'), sayNow());
+  html($('dots'), dots); html($('way'), way);
+  const c = upTo(k);
+  html($('cdf'), `${words.upTo(k)} ${L(`P(X ≤ ${k}) = ${prob(c)}`)}`);
+  const sign = p > 0 && p < 1 && same(p, 4) !== '=' ? '≈' : '=';
+  const lhs = row(mi('P'), par(mi('X'), mo('='), mi('k'))), here = row(mi('P'), par(mi('X'), mo('='), mn(k)));
+  const line = (...a) => `<math display="block"><mstyle displaystyle="true">${row(...a)}</mstyle></math>`;
+  html($('maths'), line(lhs, mo('='), now.d.general(k)) + (p > 0 ? line(here, mo('='), now.d.live(k, P)) + line(`<mo form="infix">${sign}</mo><mspace width="0.28em"/>`, `<mtext>${prob(p).replace(/[\u2066\u2069]/g, '')}</mtext>`) : line(here, mo('='), mn(0)))
+    + line(mi('E'), mo('['), mi('X'), mo(']'), mo('='), now.d.moments[0]) + line(mi('Var'), par(mi('X')), mo('='), now.d.moments[1]));
+  chart.setAttribute('aria-valuemin', now.range[0]); chart.setAttribute('aria-valuemax', now.range[1]);
+  chart.setAttribute('aria-valuenow', k); chart.setAttribute('aria-valuetext', $('say').textContent.replace(/[\u2066\u2069]/g, ''));
+  draw();
+}
+
+/* ──── Bars glide to their new heights; the numbers change at once ──── */
+let view = null, raf = 0;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+function glide() {
+  const goal = { bars: now.bars, dots: now.dots, mean: now.mean, sd: now.sd, ...scaleFor() };
+  const jump = !view || calm.matches || view.range !== now.range.join();
+  cancelAnimationFrame(raf);
+  if (jump) { view = { ...goal, bars: new Map(goal.bars), dots: new Map(goal.dots), range: now.range.join() }; return draw(); }
+  let last = performance.now();
+  const step = t => {
+    const f = 1 - Math.exp(-(t - last) / 70); last = t;
+    let far = 0;
+    const move = (a, b) => { far = Math.max(far, Math.abs(b - a) / (goal.ymax || 1)); return a + (b - a) * f; };
+    for (const [k, p] of goal.bars) view.bars.set(k, move(view.bars.get(k) ?? 0, p));
+    if (!goal.dots.size) view.dots.clear();
+    for (const [k, p] of goal.dots) view.dots.set(k, view.dots.has(k) ? move(view.dots.get(k), p) : p);
+    view.ymax = move(view.ymax, goal.ymax); view.mean = move(view.mean, goal.mean); view.sd = move(view.sd, goal.sd); view.tick = goal.tick;
+    if (far < 0.001) { view = { ...goal, bars: new Map(goal.bars), dots: new Map(goal.dots), range: now.range.join() }; return draw(); }
+    draw(); raf = requestAnimationFrame(step);
+  };
+  raf = requestAnimationFrame(step);
+}
+
+/* ──── The graph ──── */
+const LEFT = 52, RIGHT = 22, TOP = 30, BELOW = 54;
+const COL = Object.fromEntries(['page', 'line', 'edge', 'ink', 'soft', 'dim', 'bar', 'mean', 'pois', 'kept'].map(n => [n, getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim()]));
+const MONO = '13px "JetBrains Mono", monospace', BOLD = '700 14px "JetBrains Mono", monospace', TEXT = '14px "IBM Plex Sans", "IBM Plex Sans Hebrew", sans-serif';
+function scaleFor() {
+  const H = Math.max(80, chart.clientHeight - TOP - BELOW);
+  let top = now.top;
+  for (const p of now.dots.values()) top = Math.max(top, p);
+  if (now.kept) for (const p of now.kept.bars.values()) top = Math.max(top, p);
+  const need = top / (1 - 46 / H), rough = need / 4, m = 10 ** Math.floor(Math.log10(rough));
+  const tick = [1, 2, 2.5, 5, 10].map(s => s * m).find(s => s >= rough * 0.999);
+  return { ymax: Math.max(need, Math.min(Math.ceil(need / (tick / 2) - 1e-9) * tick / 2, need * 1.15)), tick };
+}
+function fit(canvas, c) {
+  const W = canvas.clientWidth, H = canvas.clientHeight, dpr = window.devicePixelRatio || 1, w = Math.round(W * dpr), h = Math.round(H * dpr);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  return [W, H];
+}
+const geometry = () => { const [lo, hi] = now.range, w = chart.clientWidth - LEFT - RIGHT, slot = w / (hi - lo + 1); return { lo, hi, w, slot, X: k => LEFT + (k - lo + 0.5) * slot }; };
+
+function draw() {
+  const [W, H] = fit(chart, ctx);
+  if (!W || !view) return;
+  const { lo, hi, slot, X } = geometry(), base = H - BELOW, tall = base - TOP, Y = p => base - tall * p / view.ymax, k = state.k;
+  const barW = Math.max(1, Math.min(slot * 0.72, 90)), rtl = state.lang === 'he';
+  const line = (pts, color, width, dash = []) => { ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]); };
+  const text = (s, x, y, color, font = MONO, align = 'center') => {
+    ctx.font = font; ctx.textAlign = align; ctx.direction = rtl && /[א-ת]/.test(s) ? 'rtl' : 'ltr';
+    ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = COL.page; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y);
+  };
+  const width = (s, font = MONO) => { ctx.font = font; return ctx.measureText(s).width; };
+  const block = (x, y, w, h, color) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, [Math.min(3, w / 3, h), Math.min(3, w / 3, h), 0, 0]); ctx.fillStyle = color; ctx.fill(); };
+
+  // chance axis
+  for (let i = 0; i * view.tick <= Math.min(1, view.ymax) + 1e-9; i++) {
+    const v = i * view.tick, y = Y(v);
+    if (y < TOP - 1) break;
+    if (i) line([[LEFT, y], [W - RIGHT, y]], '#1e1f2c', 1);
+    text(trim(v, 4), LEFT - 8, y + 4, COL.dim, MONO, 'right');
+  }
+  text('P(X = k)', 2, 13, COL.dim, MONO, 'left');
+
+  // the picked column, and the typical spread
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.05)'; ctx.fillRect(X(k) - Math.max(slot, 3) / 2, TOP, Math.max(slot, 3), tall);
+  const mx = X(view.mean);
+  if (state.spread) {
+    const a = Math.max(LEFT, X(view.mean - view.sd)), b = Math.min(W - RIGHT, X(view.mean + view.sd));
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.13)'; ctx.fillRect(a, TOP - 4, b - a, tall + 4);
+    line([[a, TOP - 4], [b, TOP - 4]], COL.mean, 1.5);
+  }
+
+  // the bars
+  for (const [j, p] of view.bars) if (p > 1e-6 || (j === k && now.bars.get(j) > 0)) { const h = Math.max(j === k ? 2 : 1, tall * p / view.ymax); block(X(j) - barW / 2, base - h, barW, h, j === k ? '#fff' : COL.bar); }
+  line([[LEFT, base], [W - RIGHT, base]], COL.edge, 1.5);
+  if (now.kept) {
+    ctx.strokeStyle = COL.kept; ctx.lineWidth = slot > 12 ? 2 : 1.2;
+    for (const [j, p] of now.kept.bars) if (p > 5e-4 * view.ymax) { ctx.beginPath(); ctx.moveTo(X(j) - barW / 2, base); ctx.lineTo(X(j) - barW / 2, Y(p)); ctx.lineTo(X(j) + barW / 2, Y(p)); ctx.lineTo(X(j) + barW / 2, base); ctx.stroke(); }
+  }
+
+  // the mean: a dashed line, and the point where the bars balance
+  const pivot = (x, color, filled) => { ctx.beginPath(); ctx.moveTo(x, base + 2); ctx.lineTo(x - 7, base + 13); ctx.lineTo(x + 7, base + 13); ctx.closePath(); ctx.fillStyle = ctx.strokeStyle = color; ctx.lineWidth = 1.5; filled ? ctx.fill() : ctx.stroke(); };
+  if (now.kept && Math.abs(X(now.kept.mean) - mx) > 1) pivot(X(now.kept.mean), COL.kept, false);
+  line([[mx, TOP - 8], [mx, base]], COL.mean, 1.8, [6, 5]);
+  pivot(mx, COL.mean, true);
+  const meanText = `${words.mean} ${L(trim(now.mean) + (state.spread ? ` ± ${trim(now.sd)}` : ''))}`, meanFont = rtl ? '600 15px "IBM Plex Sans Hebrew", sans-serif' : BOLD, mw = width(meanText, meanFont) / 2;
+  text(meanText, Math.max(82 + mw, Math.min(W - 4 - mw, mx)), 15, COL.mean, meanFont);
+
+  // Poisson, only at whole numbers
+  const r = Math.max(2, Math.min(5.5, slot * 0.2));
+  for (const [j, p] of view.dots) { ctx.beginPath(); ctx.arc(X(j), Y(p), r, 0, 7); ctx.fillStyle = COL.pois; ctx.fill(); if (slot > 14) { ctx.lineWidth = 2; ctx.strokeStyle = COL.page; ctx.stroke(); } }
+  if (now.dots.size && now.gap > 1e-9) {
+    if (now.gapK <= hi) { ctx.beginPath(); ctx.arc(X(now.gapK), Y(now.dots.get(now.gapK)), r + 5, 0, 7); ctx.strokeStyle = COL.pois; ctx.lineWidth = 1.5; ctx.stroke(); }
+  }
+
+  // each bar's value, when there is room
+  const top = j => { const y = Y(view.bars.get(j) ?? 0), q = view.dots.has(j) ? Y(view.dots.get(j)) - r - 2 : base; return q < y && y - q < 28 + r ? q : y; };
+  const roomy = slot >= 46;
+  if (roomy) for (const [j, p] of now.bars) if (j !== k && p >= 0.0005) text(prob(p, 3), X(j), top(j) - 8, COL.soft);
+  const name = `P(X = ${k})`, value = prob(now.bars.get(k), 3), half = Math.max(width(name, BOLD), width(value, BOLD)) / 2;
+  const cx = Math.max(LEFT + half + 2, Math.min(W - RIGHT - half, X(k)));
+  let y = top(k);
+  for (const j of now.bars.keys()) if (j !== k && Math.abs(X(j) - cx) < half + barW / 2 + 3) y = Math.min(y, top(j) - (roomy && now.bars.get(j) >= 0.0005 ? 18 : 0));
+  if (top(k) - y > 6) line([[X(k), y - 3], [X(k), top(k) - 3]], '#fff', 1);
+  y = Math.max(TOP + 32, y);
+  text(name, cx, y - 25, '#fff', BOLD); text(value, cx, y - 8, '#fff', BOLD);
+
+  if (now.dots.size && now.gap > 1e-9) {
+    const f = rtl ? TEXT : MONO, right = mx < LEFT + (W - LEFT - RIGHT) / 2, long = words.gap(prob(now.gap), now.gapK), s = width(long, f) > (W - LEFT - RIGHT) * 0.45 ? words.gapShort(prob(now.gap)) : long, w = width(s, f);
+    const a = right ? W - RIGHT - w : LEFT + 8, clash = a < cx + half + 6 && a + w > cx - half - 6 && y - 40 < TOP + 22;
+    text(s, right ? W - RIGHT : LEFT + 8, clash ? y + 14 : TOP + 16, COL.pois, f, right ? 'right' : 'left');
+  }
+
+  // whole numbers along the bottom
+  const every = [1, 2, 5, 10, 20, 25, 50, 100].find(s => s * slot >= 10 + 8 * String(hi).length) ?? 100, tw = s => 8 * String(s).length / 2;
+  for (let j = lo; j <= hi; j++) {
+    const show = j === k || ((j % every === 0 || j === lo) && Math.abs(X(j) - X(k)) > tw(j) + tw(k) + 6 && (j === lo || j % every === 0 && X(j) - X(lo) > tw(j) + tw(lo) + 6));
+    if (show) text(String(j), X(j), base + 29, j === k ? '#fff' : COL.dim, j === k ? BOLD : MONO);
+  }
+  if (!isFinite(now.d.hi(state.P))) text('…', W - RIGHT + 10, base + 5, COL.dim);
+  const axis = words.axis[state.dist], aw = width(axis, TEXT), hw = width(words.hint, TEXT);
+  text(axis, LEFT + (W - LEFT - RIGHT) / 2, H - 6, COL.soft, TEXT);
+  if ((W - LEFT - RIGHT) / 2 > aw / 2 + hw + 24) text(words.hint, rtl ? LEFT : W - RIGHT, H - 6, COL.dim, TEXT, rtl ? 'left' : 'right');
+  drawStrip();
+}
+
+/* All the bars laid end to end: the whole length is a chance of 1. */
+function drawStrip() {
+  const [W, H] = fit(strip, sctx), w = W - LEFT - RIGHT;
+  if (!W) return;
+  sctx.fillStyle = '#15161f'; sctx.fillRect(LEFT, 1, w, H - 2);
+  let c = 0, at = null;
+  for (const [j, p] of view.bars) {
+    const x = LEFT + w * c, len = w * p; c += p;
+    if (j === state.k) { at = [x, len]; continue; }
+    sctx.fillStyle = j < state.k ? COL.bar : '#2b3358'; sctx.fillRect(x, 1, Math.max(0, len > 8 ? len - 1.5 : len), H - 2);
+  }
+  if (at && now.bars.get(state.k) > 0) { sctx.fillStyle = '#fff'; sctx.fillRect(Math.min(at[0], LEFT + w - 2), 1, Math.max(2, at[1] - (at[1] > 8 ? 1.5 : 0)), H - 2); }
+  sctx.strokeStyle = COL.edge; sctx.strokeRect(LEFT - 0.5, 0.5, w + 1, H - 1);
+  sctx.font = MONO; sctx.fillStyle = COL.dim; sctx.textAlign = 'right'; sctx.fillText('0', LEFT - 8, H / 2 + 5); sctx.textAlign = 'left'; sctx.fillText('1', W - RIGHT + 8, H / 2 + 5);
+}
+
+/* ──── Adding the bars up, one at a time. Watching it build is the lesson, so it also runs with Reduce Motion ──── */
+let timer = 0;
+const stop = () => { clearInterval(timer); timer = 0; };
+function run() {
+  const [lo, hi] = now.range;
+  state.k = lo; pickChanged();
+  timer = setInterval(() => { if (state.k >= hi) return stop(); state.k++; pickChanged(); if (state.k >= hi) stop(); }, Math.max(60, Math.min(320, 3600 / (hi - lo + 1))));
+}
+
+/* ──── Controls ──── */
+function pick(k, chose) {
+  k = Math.max(now.range[0], Math.min(now.range[1], k));
+  if (chose && state.topic !== 'poisson') state.topic = 'bar';
+  if (k === state.k && !chose) return;
+  stop(); state.k = k;
+  chose ? refresh() : pickChanged();
+}
+const barAt = e => { const g = geometry(); return Math.floor((e.clientX - chart.getBoundingClientRect().left - LEFT) / g.slot) + g.lo; };
+function pieceAt(e) {
+  const r = strip.getBoundingClientRect(), t = (e.clientX - r.left - LEFT) / (r.width - LEFT - RIGHT);
+  let c = 0, last = state.k;
+  for (const [j, p] of now.bars) if (p > 0) { c += p; last = j; if (c >= t) break; }
+  return last;
+}
+for (const [el, at] of [[chart, barAt], [strip, pieceAt]]) {
+  el.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') pick(at(e), true); });
+  el.addEventListener('pointermove', e => { if (timer && e.pointerType === 'mouse') return; if (e.pointerType === 'mouse' || e.buttons) pick(at(e), false); });
+  el.addEventListener('click', e => pick(at(e), true));
+}
+chart.addEventListener('keydown', e => {
+  const to = { ArrowRight: state.k + 1, ArrowUp: state.k + 1, ArrowLeft: state.k - 1, ArrowDown: state.k - 1, Home: now.range[0], End: now.range[1] }[e.key];
+  if (to !== undefined) { e.preventDefault(); pick(to, true); }
 });
 
-// ════════════════════════════════════════════════════════════
-//  INIT
-// ════════════════════════════════════════════════════════════
-state.P = initParams(state.dist);
-buildDistList(); buildParams(); buildToggles();
-buildFormula(); buildStats(); buildTitle(); buildLegend();
-resize();
-// intro animation from zero
-cur = {}; ymaxCur = 0.02; meanCur = DISTS[state.dist].mean(state.P);
-setTarget();
+function setParam(q, v) {
+  if (!Number.isFinite(v)) return;
+  stop();
+  const max = DISTS[state.dist].constrain && q.key !== 'N' ? state.P.N : q.max;
+  state.P[q.key] = +Math.max(q.min, Math.min(max, Math.round(v / q.step) * q.step)).toFixed(2);
+  state.topic = state.poisson ? 'poisson' : 'shift';
+  refresh();
+}
+function buildParams() {
+  const names = words.params[state.dist];
+  $('params').innerHTML = DISTS[state.dist].params.map(q => `<div class="field"><label for="n-${q.key}"><em>${q.name}</em><span>${names[q.key]}</span><input type="number" id="n-${q.key}" min="${q.min}" max="${q.max}" step="${q.step}" inputmode="decimal" autocomplete="off"></label><input type="range" id="r-${q.key}" min="${q.min}" max="${q.max}" step="${q.step}" aria-label="${q.name}, ${names[q.key]}" autocomplete="off"></div>`).join('');
+  for (const q of DISTS[state.dist].params) {
+    $('r-' + q.key).addEventListener('input', e => setParam(q, +e.target.value));
+    $('n-' + q.key).addEventListener('input', e => { if (e.target.value !== '') setParam(q, +e.target.value); });
+    $('n-' + q.key).addEventListener('blur', refresh);
+  }
+}
+function setDist(id) {
+  stop();
+  Object.assign(state, { dist: id, P: defaults(id), k: DISTS[id].k, topic: 'bar', poisson: false, kept: null });
+  buildParams(); refresh();
+}
+function tryThis(id) {
+  stop();
+  const t = TRY[id], other = state.dist !== 'binomial';
+  Object.assign(state, { dist: 'binomial', P: { ...t.P }, k: t.k, topic: t.topic, poisson: !!t.poisson, kept: t.kept ? { dist: 'binomial', P: { ...t.kept } } : null });
+  if (other) buildParams();
+  refresh();
+  if (t.run) run();
+  // on a phone, bring the note and the graph into view together
+  if (matchMedia('(max-width: 600px)').matches && chart.getBoundingClientRect().bottom > innerHeight) $('note').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' });
+}
+$('keep').addEventListener('click', () => { state.kept = { dist: state.dist, P: { ...state.P } }; refresh(); });
+$('remove').addEventListener('click', () => { state.kept = null; refresh(); $('keep').focus(); });
+$('poisson').addEventListener('change', e => { stop(); state.poisson = e.target.checked; state.topic = e.target.checked ? 'poisson' : 'shift'; refresh(); });
+$('spread').addEventListener('change', e => { state.spread = e.target.checked; draw(); });
+$('lang').addEventListener('change', e => setLang(e.target.value));
+
+function setLang(lang) {
+  state.lang = lang; words = WORDS[lang]; $('lang').value = lang;
+  document.documentElement.lang = lang; document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr';
+  document.title = lang === 'en' ? 'Discrete Distributions' : words.title;
+  document.querySelectorAll('[data-t]').forEach(el => el.textContent = words[el.dataset.t]);
+  $('back').textContent = (lang === 'he' ? '→ ' : '← ') + words.back;
+  $('tabs').setAttribute('aria-label', words.pick); $('try').setAttribute('aria-label', words.tryThis); chart.setAttribute('aria-label', words.lead);
+  document.querySelectorAll('#tabs button').forEach(b => b.textContent = words.names[b.dataset.id]);
+  document.querySelectorAll('#try button').forEach(b => b.textContent = words.buttons[b.dataset.id]);
+  buildParams(); refresh();
+}
+
+for (const [box, ids, act] of [['tabs', Object.keys(DISTS), setDist], ['try', Object.keys(TRY), tryThis]]) for (const id of ids) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.dataset.id = id; b.addEventListener('click', () => act(id));
+  $(box).append(b);
+}
+setLang('en');
+new ResizeObserver(() => { if (view) Object.assign(view, scaleFor()); draw(); }).observe(chart);
+new ResizeObserver(() => view && drawStrip()).observe(strip);
+document.fonts?.addEventListener('loadingdone', draw);
+document.fonts?.ready.then(draw);
 </script>
 </body>
 </html>
