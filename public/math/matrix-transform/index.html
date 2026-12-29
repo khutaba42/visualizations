@@ -3,1036 +3,657 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>2×2 Symmetric Matrix Transform</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.0/math.min.js"></script>
+<title>2×2 Matrix Transform</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500&family=Source+Serif+4:ital,wght@0,300;0,400;1,300&display=swap');
-
+  :root {
+    color-scheme: dark;
+    --board: #213c96; --deep: #1a3180; --rule: #4a63b8; --ink: #fff; --dim: #cdd7f8;
+    --v: #b7c5fa; --yellow: #ffdc50; --red: #ffa195; --cyan: #6fdcf5; --mint: #7ff0c0;
+    --sans: 'IBM Plex Sans', system-ui, sans-serif; --mono: 'JetBrains Mono', 'SF Mono', Menlo, monospace;
+  }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-
+  [hidden] { display: none !important; }
   body {
-    background: #0a0a0f;
-    color: #c8c8d0;
-    font-family: 'JetBrains Mono', monospace;
-    overflow: hidden;
-    height: 100vh;
-    display: flex;
+    display: grid; grid-template: auto 1fr / minmax(0, 1fr) clamp(350px, 32vw, 460px); column-gap: 28px;
+    min-height: 100vh; padding: 0 28px 0 20px; background: var(--board); color: var(--ink); font: 15px/1.5 var(--sans);
   }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
-  .sidebar {
-    width: 320px;
-    min-width: 320px;
-    height: 100vh;
-    overflow-y: auto;
-    background: rgba(10,10,18,0.95);
-    border-right: 1px solid rgba(255,255,255,0.06);
-    padding: 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    z-index: 10;
+  /* ── The lesson ── */
+  .lesson { grid-column: 2; padding-top: 18px; }
+  .lesson a { color: var(--dim); font-size: 14px; text-decoration: none; }
+  .lesson a:hover { color: #fff; text-decoration: underline; }
+  h1 { font: 700 24px/1.25 var(--mono); letter-spacing: -0.02em; margin-top: 12px; }
+  .lead { color: var(--dim); margin-top: 6px; text-wrap: pretty; }
+  .try { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+  .try span { grid-column: 1 / -1; font-size: 14px; color: var(--dim); margin-bottom: -4px; }
+  .try button, .chips button, .zoom button {
+    border: 1.5px solid var(--v); border-radius: 4px; background: none; font: 500 14px/1.3 var(--mono); padding: 8px 6px;
   }
+  .try button:hover, .chips button:hover, .zoom button:hover { background: var(--deep); }
+  .try button[aria-pressed="true"], .chips button[aria-pressed="true"] { background: #fff; border-color: #fff; color: var(--deep); }
+  .note { font-size: 17px; line-height: 1.45; margin-top: 14px; min-height: 7.5em; text-wrap: pretty; }
+  .note b { display: block; font-weight: 600; font-size: 19px; }
 
-  .sidebar::-webkit-scrollbar { width: 4px; }
-  .sidebar::-webkit-scrollbar-track { background: transparent; }
-  .sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
-
-  .sidebar h1 {
-    font-family: 'Source Serif 4', serif;
-    font-weight: 300;
-    font-size: 20px;
-    color: #e8e8f0;
+  /* ── The matrix ── */
+  .side { grid-column: 2; padding-bottom: 24px; }
+  .matrix { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+  .matrix > span { font: 700 24px var(--mono); }
+  .cells { flex: 1; position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 20px; padding: 6px 18px; }
+  .cells::before, .cells::after { content: ''; position: absolute; top: 0; bottom: 0; width: 10px; border: 3px solid var(--v); }
+  .cells::before { left: 0; border-right: 0; }
+  .cells::after { right: 0; border-left: 0; }
+  .cell { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 8px; }
+  .cell label { font: 14px var(--mono); color: var(--dim); }
+  .cell input[type="text"] {
+    width: 100%; height: 38px; text-align: center; background: var(--deep); border: 1.5px solid var(--rule); border-radius: 4px; font: 700 20px var(--mono);
   }
+  .cell input.formula { font-size: 14px; font-weight: 500; }
+  .cell input.wrong { border-color: var(--red); border-style: dashed; }
+  .cell input:disabled { opacity: 0.6; }
+  .cell input[type="range"] { grid-column: 1 / -1; }
+  input[type="range"] { display: block; width: 100%; height: 26px; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; }
+  input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--rule); }
+  input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--rule); }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -7px; border-radius: 50%; background: #fff; }
+  input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: #fff; }
+  #message { color: var(--red); font-size: 14px; margin-top: 6px; }
+  .check { display: flex; align-items: center; gap: 10px; margin-top: 8px; cursor: pointer; }
+  .check input { width: 18px; height: 18px; flex: none; -webkit-appearance: none; appearance: none; border: 1.5px solid var(--v); border-radius: 3px; cursor: pointer; }
+  .check input:checked { background: #fff; border-color: #fff; }
+  .check input:checked::before { content: ''; display: block; width: 5px; height: 9px; margin: 1px auto 0; border: solid var(--deep); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
 
-  .sidebar .subtitle { font-size: 11px; color: #666; font-weight: 300; margin-top: 2px; }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule); }
+  .facts dt { font-size: 14px; color: var(--dim); }
+  .facts dd { font: 700 18px/1.35 var(--mono); }
+  .facts small { display: block; font: 14px/1.4 var(--sans); color: var(--dim); }
+  .facts .wide { grid-column: 1 / -1; }
 
-  .section-title {
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
-    color: #888;
-    margin-bottom: 8px;
-    margin-top: 4px;
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+  .chips span { flex-basis: 100%; font-size: 14px; color: var(--dim); margin-bottom: -2px; }
+  .chips button { padding: 6px 10px; border-color: var(--rule); }
+  details { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--rule); }
+  .chips + details { margin-top: 18px; }
+  summary { cursor: pointer; font-weight: 500; }
+  details p { margin-top: 8px; font-size: 14px; }
+  details code { font: 14px/1.7 var(--mono); }
+  details sub { font-size: 12px; }
+  details p.sum { font: 14px/1.7 var(--mono); }
+
+  /* ── The picture ── */
+  .stage { grid-column: 1; grid-row: 1 / 3; position: sticky; top: 0; height: 100vh; min-height: 480px; display: flex; flex-direction: column; padding: 14px 0 12px; }
+  .read { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: 4px 12px; max-width: 720px; }
+  .read dt { font-size: 14px; color: var(--dim); }
+  .read dd { font: 700 18px/1.3 var(--mono); white-space: nowrap; letter-spacing: -0.02em; }
+  .read .is-v { color: var(--v); }
+  .read .still { color: var(--red); }
+  .plot { position: relative; flex: 1; min-height: 0; margin-top: 10px; overflow: hidden; border-radius: 6px; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: crosshair; }
+  .grab { position: absolute; left: 0; top: 0; width: 48px; height: 48px; margin: -24px; border: 0; border-radius: 50%; background: none; touch-action: none; cursor: grab; }
+  .grab:active { cursor: grabbing; }
+  .grab:focus-visible { outline-offset: -6px; }
+  .under { display: flex; align-items: flex-start; gap: 8px 20px; margin-top: 8px; font-size: 14px; }
+  .key { flex: 1; display: flex; flex-wrap: wrap; gap: 2px 20px; color: var(--dim); }
+  .key span { display: inline-flex; align-items: center; gap: 8px; }
+  .key i { width: 22px; height: 0; border-top: 3px solid; flex: none; }
+  .key i.box { height: 13px; width: 13px; border: 0; border-radius: 2px; }
+  #where { flex-basis: 100%; font: 13px/1.5 var(--mono); color: #fff; }
+  .zoom { display: flex; gap: 6px; }
+  .zoom button { min-width: 34px; height: 32px; padding: 0 9px; border-color: var(--rule); }
+
+  @media (max-width: 1199px) { .read dd { font-size: 16px; } }
+  @media (max-width: 1023px) { .read dd { font-size: 14px; } }
+  @media (max-width: 899px) {
+    body { display: block; padding: 0 16px; }
+    .stage { position: static; height: auto; min-height: 0; padding-top: 8px; }
+    .plot { flex: none; height: clamp(320px, 100vw - 32px, 58vh); }
+    .note { min-height: 6em; }
+    .try { grid-template-columns: repeat(4, 1fr); }
+    .read dd { font-size: 16px; }
   }
-
-  .matrix-display {
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-    align-items: center;
-    margin-bottom: 8px;
+  @media (max-width: 620px) {
+    .try { grid-template-columns: 1fr 1fr; }
+    .note { min-height: 7.5em; }
+    .read { gap: 4px 8px; grid-template-columns: 1.25fr 1.25fr 0.9fr 0.8fr; }
+    .read dt { font-size: 13px; }
+    .read dd { font-size: 13px; }
+    .under { flex-direction: column-reverse; }
+    .zoom { align-self: flex-end; }
   }
-
-  .bracket {
-    font-size: 48px;
-    font-weight: 100;
-    color: #666;
-    line-height: 1;
-    font-family: 'Source Serif 4', serif;
-  }
-
-  .matrix-inputs {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: 1fr 1fr;
-    gap: 6px;
-    padding: 4px 8px;
-  }
-
-  .matrix-inputs input {
-    width: 100%;
-    background: rgba(255,255,255,0.04);
-    border: 1px solid rgba(255,255,255,0.08);
-    color: #ddd;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 13px;
-    padding: 8px 10px;
-    border-radius: 6px;
-    outline: none;
-    transition: border-color 0.2s, box-shadow 0.2s;
-    text-align: center;
-  }
-
-  .matrix-inputs input:focus {
-    border-color: rgba(120,180,255,0.4);
-    box-shadow: 0 0 8px rgba(120,180,255,0.1);
-  }
-
-  .matrix-inputs input.linked {
-    background: rgba(180,140,255,0.06);
-    border-color: rgba(180,140,255,0.2);
-    color: #b8a0e0;
-  }
-
-  .matrix-inputs input.valid {
-    border-color: rgba(80,200,120,0.4);
-  }
-
-  .matrix-inputs input.invalid {
-    border-color: rgba(255,80,80,0.4);
-    box-shadow: 0 0 6px rgba(255,80,80,0.1);
-  }
-
-  .matrix-inputs input.has-func {
-    background: rgba(80,200,255,0.06);
-    border-color: rgba(80,200,255,0.3);
-    color: #7dd8ff;
-  }
-
-  .slider-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 6px;
-  }
-
-  .slider-row label { font-size: 12px; color: #aaa; min-width: 14px; }
-
-  .slider-row input[type="range"] {
-    flex: 1;
-    -webkit-appearance: none;
-    height: 4px;
-    background: rgba(255,255,255,0.08);
-    border-radius: 2px;
-    outline: none;
-  }
-
-  .slider-row input[type="range"]::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    width: 14px; height: 14px;
-    border-radius: 50%;
-    background: #78b4ff;
-    cursor: pointer;
-    border: 2px solid #0a0a0f;
-  }
-
-  .slider-row .val { font-size: 11px; color: #888; min-width: 36px; text-align: right; }
-
-  #sliders-container { transition: opacity 0.3s; }
-
-  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-
-  .info-card {
-    background: rgba(255,255,255,0.03);
-    border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 8px;
-    padding: 10px 12px;
-  }
-
-  .info-card .label { font-size: 9px; text-transform: uppercase; letter-spacing: 1.2px; color: #666; margin-bottom: 4px; }
-  .info-card .value { font-size: 13px; color: #e0e0e8; font-weight: 400; }
-  .info-card.wide { grid-column: 1 / -1; }
-
-  .legend-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 11px; color: #aaa; }
-  .legend-swatch { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; }
-
-  .toggle-row { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #aaa; cursor: pointer; margin-bottom: 4px; }
-  .toggle-row input[type="checkbox"] { accent-color: #78b4ff; }
-
-  .hint { font-size: 10px; color: #555; font-style: italic; margin-top: 4px; }
-  .parse-status { font-size: 10px; margin-top: 4px; min-height: 14px; }
-  .parse-status.ok { color: #60c878; }
-  .parse-status.err { color: #ff7070; }
-
-  .canvas-area { flex: 1; position: relative; overflow: hidden; }
-  .canvas-area canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
-
-  .tooltip {
-    position: absolute;
-    background: rgba(10,10,18,0.92);
-    backdrop-filter: blur(8px);
-    border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 8px;
-    padding: 8px 12px;
-    font-size: 11px;
-    color: #ccc;
-    pointer-events: none;
-    z-index: 20;
-    opacity: 0;
-    transition: opacity 0.15s;
-    white-space: nowrap;
-  }
-  .tooltip.visible { opacity: 1; }
-
-  .overlay-legend {
-    position: absolute;
-    bottom: 16px; right: 16px;
-    background: rgba(10,10,18,0.8);
-    backdrop-filter: blur(8px);
-    border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 8px;
-    padding: 10px 14px;
-    pointer-events: none;
-    z-index: 3;
-  }
-  .overlay-legend .leg-item { display: flex; align-items: center; gap: 6px; font-size: 10px; color: rgba(255,255,255,0.5); margin-bottom: 3px; }
-  .overlay-legend .leg-item:last-child { margin-bottom: 0; }
-  .leg-line { width: 18px; height: 2px; border-radius: 1px; flex-shrink: 0; }
 </style>
 </head>
 <body>
 
-<div class="sidebar">
-  <div>
-    <h1>Matrix Transform</h1>
-    <div class="subtitle">2×2 symmetric matrix · plane visualization</div>
+<section class="lesson">
+  <a href="../../../index.html">← All visualizations</a>
+  <h1>2×2 Matrix Transform</h1>
+  <p class="lead">A matrix A takes an arrow v and makes a new arrow, Av. Most arrows turn. Eigenvectors are the ones that stay on their own line.</p>
+  <div class="try" id="try" role="group" aria-label="Try this">
+    <span>Try this</span>
+    <button type="button">An arrow turns</button>
+    <button type="button">An eigenvector</button>
+    <button type="button">A rotation</button>
+    <button type="button">A shear</button>
   </div>
+  <p class="note" id="note" aria-live="polite"></p>
+</section>
 
-  <div>
-    <div class="section-title">Matrix A</div>
-    <div class="matrix-display">
-      <span class="bracket">[</span>
-      <div class="matrix-inputs">
-        <input id="input-a" type="text" value="2" placeholder="a(x,y)" title="a(x,y)">
-        <input id="input-b" type="text" value="1" placeholder="b(x,y)" title="b(x,y)" class="linked">
-        <input id="input-b2" type="text" value="1" placeholder="b" title="b — linked" class="linked" disabled>
-        <input id="input-c" type="text" value="3" placeholder="c(x,y)" title="c(x,y)">
-      </div>
-      <span class="bracket">]</span>
-    </div>
-    <div class="hint">Type constants (3) or functions of x,y (x^2+y, sin(x), x*y)</div>
-    <div class="parse-status" id="parse-status"></div>
+<section class="stage" aria-label="Picture of the matrix">
+  <dl class="read">
+    <div><dt>v</dt><dd id="r-v" class="is-v"></dd></div>
+    <div><dt>Av</dt><dd id="r-av"></dd></div>
+    <div><dt>Turned by</dt><dd id="r-turn"></dd></div>
+    <div><dt>Length</dt><dd id="r-len"></dd></div>
+  </dl>
+  <div class="plot" id="plot">
+    <canvas id="canvas"></canvas>
+    <button type="button" class="grab" id="centre" hidden></button>
+    <div class="grab" id="tip" role="slider" tabindex="0" aria-label="Direction of the arrow v, in degrees" aria-valuemin="0" aria-valuemax="360"></div>
   </div>
-
-  <div id="sliders-container">
-    <div class="section-title">Quick Adjust (constants only)</div>
-    <div class="slider-row">
-      <label>a</label>
-      <input type="range" id="slider-a" min="-5" max="5" step="0.1" value="2">
-      <span class="val" id="slider-a-val">2.0</span>
+  <div class="under">
+    <div class="key">
+      <span data-key="circle"><i style="border-top-style:dashed;color:var(--dim)"></i>every v of length 1</span>
+      <span data-key="circle"><i style="color:var(--yellow)"></i>where A sends them</span>
+      <span data-key="lines"><i style="color:var(--red)"></i>eigenvector lines: Av stays on the line</span>
+      <span data-key="moved"><i style="color:var(--cyan)"></i>the grid after A moves it</span>
+      <span data-key="field"><i style="color:var(--red)"></i>eigenvalue above 0</span>
+      <span data-key="field"><i style="color:var(--mint)"></i>eigenvalue below 0</span>
+      <span data-key="field"><b>○</b>no real eigenvector</span>
+      <span data-key="field"><b>●</b>every direction</span>
+      <span data-key="shade"><i class="box" style="background:#c0476e"></i>hyperbolic</span>
+      <span data-key="shade"><i class="box" style="background:#3fa36b"></i>parabolic</span>
+      <span data-key="shade"><i class="box" style="background:#4f86ea"></i>elliptic</span>
+      <span id="where" hidden></span>
     </div>
-    <div class="slider-row">
-      <label>b</label>
-      <input type="range" id="slider-b" min="-5" max="5" step="0.1" value="1">
-      <span class="val" id="slider-b-val">1.0</span>
-    </div>
-    <div class="slider-row">
-      <label>c</label>
-      <input type="range" id="slider-c" min="-5" max="5" step="0.1" value="3">
-      <span class="val" id="slider-c-val">3.0</span>
-    </div>
-  </div>
-
-  <div>
-    <div class="section-title">Selected Point (click canvas)</div>
-    <div class="info-grid">
-      <div class="info-card">
-        <div class="label">Point (x, y)</div>
-        <div class="value" id="info-point">(1.0, 1.0)</div>
-      </div>
-      <div class="info-card">
-        <div class="label">det(A)</div>
-        <div class="value" id="info-det">—</div>
-      </div>
-      <div class="info-card">
-        <div class="label">λ₁</div>
-        <div class="value" id="info-l1">—</div>
-      </div>
-      <div class="info-card">
-        <div class="label">λ₂</div>
-        <div class="value" id="info-l2">—</div>
-      </div>
-      <div class="info-card wide">
-        <div class="label">Discriminant (b² − ac)</div>
-        <div class="value" id="info-disc">—</div>
-      </div>
+    <div class="zoom" role="group" aria-label="Zoom">
+      <button type="button" id="out" aria-label="Zoom out">−</button>
+      <button type="button" id="in" aria-label="Zoom in">+</button>
+      <button type="button" id="fit">Fit</button>
     </div>
   </div>
+</section>
 
-  <div>
-    <div class="section-title">Classification (Background)</div>
-    <div class="legend-row"><div class="legend-swatch" style="background:rgba(255,80,80,0.5)"></div><span>Hyperbolic (b²−ac &gt; 0)</span></div>
-    <div class="legend-row"><div class="legend-swatch" style="background:rgba(80,200,120,0.5)"></div><span>Parabolic (b²−ac ≈ 0)</span></div>
-    <div class="legend-row"><div class="legend-swatch" style="background:rgba(80,140,255,0.5)"></div><span>Elliptic (b²−ac &lt; 0)</span></div>
+<section class="side">
+  <div class="matrix">
+    <span aria-hidden="true">A =</span>
+    <div class="cells" id="cells" role="group" aria-label="Matrix A"></div>
+  </div>
+  <p id="message" role="status"></p>
+  <label class="check"><input type="checkbox" id="symmetric">Keep it symmetric (c = b)</label>
+
+  <dl class="facts">
+    <div><dt>Eigenvalues</dt><dd id="f-values"></dd></div>
+    <div><dt>Determinant</dt><dd id="f-det"></dd></div>
+    <div class="wide" id="f-here" hidden><dt id="f-point"></dt><dd id="f-local"></dd></div>
+  </dl>
+
+  <div class="chips" id="more" role="group" aria-label="More matrices">
+    <span>More matrices</span>
+    <button type="button">Mirror</button>
+    <button type="button">Flatten</button>
+    <button type="button">Identity</button>
+    <button type="button">Formulas in x and y</button>
   </div>
 
-  <div>
-    <div class="section-title">Eigenvectors</div>
-    <div class="legend-row"><div class="legend-swatch" style="background:rgba(255,100,100,0.8)"></div><span>Positive eigenvalue</span></div>
-    <div class="legend-row"><div class="legend-swatch" style="background:rgba(100,160,255,0.8)"></div><span>Negative eigenvalue</span></div>
-  </div>
+  <details>
+    <summary>What to show</summary>
+    <label class="check"><input type="checkbox" data-show="lines" checked>Eigenvector lines (turn off to look for them yourself)</label>
+    <label class="check"><input type="checkbox" data-show="circle" checked>The circle and where A sends it</label>
+    <label class="check"><input type="checkbox" data-show="grid" checked>The grid</label>
+    <label class="check"><input type="checkbox" data-show="moved">The grid after A moves it</label>
+    <label class="check"><input type="checkbox" data-show="field">Eigenvectors at every grid point</label>
+    <label class="check"><input type="checkbox" data-show="shade">Shading: hyperbolic, parabolic, elliptic</label>
+  </details>
 
-  <div>
-    <div class="section-title">Display</div>
-    <label class="toggle-row"><input type="checkbox" id="toggle-discrim" checked> Discriminant shading</label>
-    <label class="toggle-row"><input type="checkbox" id="toggle-eigen" checked> Eigenvectors</label>
-    <label class="toggle-row"><input type="checkbox" id="toggle-orig-grid" checked> Original grid</label>
-    <label class="toggle-row"><input type="checkbox" id="toggle-xform-grid" checked> Transformed grid</label>
-    <label class="toggle-row"><input type="checkbox" id="toggle-deform" checked> Unit circle deformation</label>
-  </div>
-</div>
+  <details id="formulas">
+    <summary>A matrix that changes from place to place</summary>
+    <p>A box can also hold a formula in x and y, such as <code>x^2+y</code>, <code>sin(x)</code> or <code>x*y</code>. Then every point has its own matrix. Click the graph, or drag the centre of the circle, to choose the point.</p>
+    <p>The shading uses ((b + c)/2)² − a·d, which is b² − a·d when A is symmetric. Above 0 is hyperbolic, 0 is parabolic, below 0 is elliptic. The names come from equations of the form a·u<sub>xx</sub> + (b + c)·u<sub>xy</sub> + d·u<sub>yy</sub> = 0.</p>
+    <p class="sum" id="m-type"></p>
+  </details>
 
-<div class="canvas-area">
-  <canvas id="canvas-main"></canvas>
-  <div class="tooltip" id="tooltip"></div>
-  <div class="overlay-legend">
-    <div class="leg-item"><div class="leg-line" style="background:rgba(255,255,255,0.13)"></div> Original grid</div>
-    <div class="leg-item"><div class="leg-line" style="background:rgba(80,220,255,0.6)"></div> Transformed grid</div>
-    <div class="leg-item"><div class="leg-line" style="background:rgba(255,220,80,0.7);height:3px"></div> Unit circle → image</div>
-  </div>
-</div>
+  <details>
+    <summary>The maths</summary>
+    <p>v is an eigenvector when <code>Av = λv</code>. The number λ (lambda) is its eigenvalue: 3 means 3 times as long, −1 means flipped, 0 means shrunk to nothing.</p>
+    <p>The eigenvalues solve <code>λ² − (a + d)λ + (ad − bc) = 0</code>. Here:</p>
+    <p class="sum" id="m-sum"></p>
+    <p>It has two real answers, one repeated answer, or none that are real. The determinant, ad − bc, is the two eigenvalues multiplied together.</p>
+    <p>If A is symmetric (b = c), it always has real eigenvectors, and you can always pick two at right angles.</p>
+  </details>
+</section>
 
 <script>
-(function() {
-'use strict';
+const $ = id => document.getElementById(id), DEG = Math.PI / 180, MINUS = '−';
+const NAMES = ['a', 'b', 'c', 'd'], PLACES = ['row 1, column 1', 'row 1, column 2', 'row 2, column 1', 'row 2, column 2'];
 
-// Check math.js loaded
-if (typeof math === 'undefined') {
-  document.body.innerHTML = '<div style="color:#ff7070;padding:40px;font-size:16px;">Error: math.js failed to load. Check your internet connection and reload.</div>';
-  return;
+/* ──── Numbers as text ──── */
+/* Two decimals, but never rounded to a whole number it is not (0.996 stays 0.996). */
+function num(v) {
+  if (Math.abs(v) < 1e-9) return '0';
+  let s = v.toFixed(2);
+  if (Math.abs(v) < 0.095) s = v.toPrecision(2);
+  else if (Number.isInteger(+s) && Math.abs(v - s) > 1e-9) s = v.toPrecision(Math.max(4, String(Math.trunc(Math.abs(v))).length + 3));
+  return String(+s).replace(/-/g, MINUS);
 }
+const short = v => String(+v.toFixed(2)).replace('-', MINUS);
+const pair = (x, y) => `(${short(x)}, ${short(y)})`;
+const degrees = t => (t < 0.05 ? num(t) : t > 179.94 && t < 180 - 1e-9 ? Math.floor(t * 1000) / 1000 : +t.toFixed(1)) + '°';
 
-// ═══════════════════════════════════════════════════════════════
-//  State
-// ═══════════════════════════════════════════════════════════════
-const state = {
-  exprA: null, exprB: null, exprC: null,
-  strA: '2', strB: '1', strC: '3',
-  isConstA: true, isConstB: true, isConstC: true,
-  constA: 2, constB: 1, constC: 3,
-  selectedPoint: { x: 1, y: 1 },
-  viewRange: 5,
-  showDiscriminant: true,
-  showEigenvectors: true,
-  showOrigGrid: true,
-  showXformGrid: true,
-  showDeformation: true,
-  animT: 0,
-  needsFullRedraw: true,
-  discrimCache: null,
-  discrimCacheKey: '',
-};
-
-// ═══════════════════════════════════════════════════════════════
-//  Elements
-// ═══════════════════════════════════════════════════════════════
-const canvas = document.getElementById('canvas-main');
-const ctx = canvas.getContext('2d');
-const tooltip = document.getElementById('tooltip');
-const parseStatus = document.getElementById('parse-status');
-
-const inputA = document.getElementById('input-a');
-const inputB = document.getElementById('input-b');
-const inputB2 = document.getElementById('input-b2');
-const inputC = document.getElementById('input-c');
-
-const sliderA = document.getElementById('slider-a');
-const sliderB = document.getElementById('slider-b');
-const sliderC = document.getElementById('slider-c');
-const sliderAVal = document.getElementById('slider-a-val');
-const sliderBVal = document.getElementById('slider-b-val');
-const sliderCVal = document.getElementById('slider-c-val');
-const slidersContainer = document.getElementById('sliders-container');
-
-// ═══════════════════════════════════════════════════════════════
-//  Expression Parsing
-// ═══════════════════════════════════════════════════════════════
-function tryParse(str) {
-  str = str.trim();
-  if (!str) return null;
-  try {
-    const node = math.parse(str);
-    const compiled = node.compile();
-    // test eval — must produce a finite real number at (0,0) or (1,1)
-    let v = compiled.evaluate({ x: 0, y: 0 });
-    if (typeof v === 'object' && v !== null) v = v.re !== undefined ? v.re : NaN;
-    if (!isFinite(v)) {
-      // try (1,1) in case of division by zero at origin
-      v = compiled.evaluate({ x: 1, y: 1 });
-      if (typeof v === 'object' && v !== null) v = v.re !== undefined ? v.re : NaN;
-    }
-    if (typeof v !== 'number' || !isFinite(v)) return null;
-    return compiled;
-  } catch(e) { return null; }
-}
-
-function isConstant(str) {
-  str = str.trim();
-  if (!str) return true;
-  try {
-    const node = math.parse(str);
-    const mathNames = new Set(['pi','e','i','sin','cos','tan','asin','acos','atan',
-      'sqrt','log','ln','exp','abs','ceil','floor','round','sign','max','min','pow','atan2',
-      'sinh','cosh','tanh','sec','csc','cot']);
-    let hasVar = false;
-    node.traverse(n => { if (n.isSymbolNode && !mathNames.has(n.name)) hasVar = true; });
-    return !hasVar;
-  } catch(e) { return true; }
-}
-
-// Critical fix: coerce math.js results to real numbers
-function toReal(v) {
-  if (typeof v === 'number') return isFinite(v) ? v : 0;
-  if (v && typeof v === 'object') {
-    // Complex number from math.js
-    if (v.re !== undefined) return isFinite(v.re) ? v.re : 0;
-    // BigNumber or other
-    const n = Number(v);
-    return isFinite(n) ? n : 0;
-  }
-  return 0;
-}
-
-function evalExpr(compiled, x, y, fallback) {
-  if (!compiled) return fallback;
-  try {
-    const raw = compiled.evaluate({ x, y });
-    const v = toReal(raw);
-    return v;
-  } catch(e) { return fallback; }
-}
-
-function updateExpressions() {
-  const sa = inputA.value, sb = inputB.value, sc = inputC.value;
-  state.strA = sa; state.strB = sb; state.strC = sc;
-  state.exprA = tryParse(sa);
-  state.exprB = tryParse(sb);
-  state.exprC = tryParse(sc);
-  state.isConstA = isConstant(sa);
-  state.isConstB = isConstant(sb);
-  state.isConstC = isConstant(sc);
-
-  if (state.isConstA && state.exprA) state.constA = evalExpr(state.exprA, 0, 0, 0);
-  if (state.isConstB && state.exprB) state.constB = evalExpr(state.exprB, 0, 0, 0);
-  if (state.isConstC && state.exprC) state.constC = evalExpr(state.exprC, 0, 0, 0);
-
-  inputB2.value = sb;
-
-  // Visual feedback on inputs
-  [inputA, inputB, inputC].forEach((el, i) => {
-    const expr = [state.exprA, state.exprB, state.exprC][i];
-    const isConst = [state.isConstA, state.isConstB, state.isConstC][i];
-    const str = el.value.trim();
-    el.classList.remove('valid', 'invalid', 'has-func', 'linked');
-    if (!str) return;
-    if (!expr) {
-      el.classList.add('invalid');
-    } else if (!isConst) {
-      el.classList.add('has-func');
-    } else {
-      el.classList.add('valid');
-    }
+/* ──── Linear algebra. A = [a, b, c, d] means the rows (a, b) and (c, d). ──── */
+const times = ([a, b, c, d], [x, y]) => [a * x + b * y, c * x + d * y];
+function eigen(A) {
+  const [a, b, c, d] = A, size = Math.max(...A.map(Math.abs)), mean = (a + d) / 2, det = a * d - b * c;
+  const clean = v => [0, 1, -1].find(t => Math.abs(v - t) < 1e-9 * (t ? 1 : size)) ?? v;   // rounding must not hide an exact 0, 1 or −1
+  if (Math.max(Math.abs(b), Math.abs(c), Math.abs(a - d)) <= 1e-7 * size) return { kind: 'every', det, l: mean, lines: [] };
+  // Below this, D is only rounding: 0.3 − 0.1 and 0.1 do not subtract to exactly zero.
+  const D = (a - d) ** 2 + 4 * b * c, tiny = 1e-14 * size * size;
+  if (D < -tiny) return { kind: 'none', det, re: clean(mean), im: Math.sqrt(-D) / 2, lines: [] };
+  const root = D > tiny ? Math.sqrt(D) / 2 : 0;
+  const lines = (root ? [mean + root, mean - root] : [mean]).map(value => {
+    const l = clean(value), p = [b, l - a], q = [l - d, c];
+    let [x, y] = Math.hypot(...p) > Math.hypot(...q) ? p : q;
+    const n = Math.hypot(x, y) * (y < -1e-12 * size || (Math.abs(y) <= 1e-12 * size && x < 0) ? -1 : 1);
+    x /= n; y /= n;
+    return { l, u: [x, y], angle: Math.atan2(y, x) / DEG };
   });
-  inputB2.classList.add('linked');
-  if (inputB.classList.contains('has-func')) inputB2.classList.add('has-func');
+  return { kind: root ? 'two' : 'one', det, lines };
+}
+function longest(A) { const S = A.reduce((s, v) => s + v * v, 0), det = A[0] * A[3] - A[1] * A[2]; return Math.sqrt((S + Math.sqrt(Math.max(0, S * S - 4 * det * det))) / 2); }
+const typeNumber = ([a, b, c, d]) => ((b + c) / 2) ** 2 - a * d;
+const typeName = n => n > 0.01 ? 'hyperbolic' : n < -0.01 ? 'elliptic' : 'parabolic';
 
-  // Parse status message
-  const allParsed = (sa.trim() ? !!state.exprA : true) &&
-                    (sb.trim() ? !!state.exprB : true) &&
-                    (sc.trim() ? !!state.exprC : true);
-  const hasFunc = !state.isConstA || !state.isConstB || !state.isConstC;
+/* ──── The four boxes: a number, or a formula in x and y (read by math.js) ──── */
+let mathState = 'loading';
+function readEntry(raw) {
+  const s = raw.trim().replace(/[−–]/g, '-');
+  if (/^[-+]?(\d+\.?\d*|\.\d+)$/.test(s)) return { value: +s };
+  if (!s) return { error: 'empty' };
+  if (mathState !== 'ready') return { error: mathState };
+  try {
+    const node = math.parse(s), code = node.compile();
+    let varies = false;
+    node.traverse(n => { if (n.isSymbolNode && (n.name === 'x' || n.name === 'y')) varies = true; });
+    const real = r => typeof r === 'number' && isFinite(r) ? r : typeof r === 'boolean' ? +r : r?.isComplex && Math.abs(r.im) < 1e-12 ? r.re : NaN;
+    const first = code.evaluate({ x: 0.37, y: 0.61 });
+    if (!['number', 'boolean'].includes(typeof first) && !first?.isComplex) return { error: 'wrong' };
+    if (varies) return { fn: (x, y) => { try { return real(code.evaluate({ x, y })); } catch { return NaN; } } };
+    return isNaN(real(first)) ? { error: 'wrong' } : { value: real(first) };
+  } catch { return { error: 'wrong' }; }
+}
 
-  if (!allParsed) {
-    parseStatus.textContent = '⚠ Expression error — check syntax';
-    parseStatus.className = 'parse-status err';
-  } else if (hasFunc) {
-    parseStatus.textContent = '✓ f(x,y) mode — matrix varies across plane';
-    parseStatus.className = 'parse-status ok';
-  } else {
-    parseStatus.textContent = '';
-    parseStatus.className = 'parse-status';
+/* ──── State ──── */
+const state = {
+  text: ['2', '1', '1', '2'], entries: [2, 1, 1, 2].map(value => ({ value })), errors: [null, null, null, null],
+  angle: 0, point: [1, 2], range: 3.7, moved: false,
+  show: { lines: true, circle: true, grid: true, moved: false, field: false, shade: false },
+  glide: null, hover: null,
+};
+const varies = () => state.entries.some(e => e.fn);
+const matrixAt = (x, y) => state.glide?.now ?? state.entries.map(e => e.fn ? e.fn(x, y) : e.value);
+const centre = () => varies() ? state.point : [0, 0];
+const here = () => matrixAt(...centre());
+const defined = A => A.every(Number.isFinite);
+
+/* What A does to v right now. "still" means Av is on the same line as v. */
+function look(A, angle) {
+  const v = [Math.cos(angle * DEG), Math.sin(angle * DEG)], Av = times(A, v), e = eigen(A);
+  const cross = v[0] * Av[1] - v[1] * Av[0], dot = v[0] * Av[0] + v[1] * Av[1], size = Math.max(...A.map(Math.abs));
+  const still = e.kind === 'every' || (e.kind !== 'none' && Math.abs(cross) <= 1e-6 * size);
+  let l = null;
+  if (still) l = e.kind === 'every' ? e.l : e.lines.reduce((p, q) => Math.abs(q.l - dot) < Math.abs(p.l - dot) ? q : p).l;
+  return { v, Av, e, still, l, length: Math.hypot(...Av), turn: still ? (l < 0 ? 180 : 0) : Math.atan2(cross, dot) / DEG };
+}
+
+/* ──── The note: worked out from the matrix and the arrow, never from which button was pressed ──── */
+function note() {
+  const A = state.glide ? state.glide.to : here();
+  if (!defined(A)) return ['A has no value here.', 'One of the formulas has no real value at this point. Move the circle somewhere else.'];
+  const { e, still, l } = look(A, state.glide ? state.glide.angle : state.angle), seen = state.show.lines;
+  const size = num(Math.abs(l ?? 0)), local = 'Every point has its own matrix: click the graph to try another.';
+  if (e.kind === 'none') return ['Every arrow turns.', 'Drag v all the way round. Av never lines up with it, so this matrix has no real eigenvectors.'];
+  if (e.kind === 'every') {
+    const rest = `So every direction is an eigenvector, always with eigenvalue ${num(l)}.`;
+    if (l === 0) return ['Every arrow shrinks to nothing.', `A sends every arrow to 0. ${rest}`];
+    if (l === 1) return ['No arrow changes at all.', `This is the identity matrix: Av is v itself. ${rest}`];
+    return [l < 0 ? 'Every arrow flips.' : 'No arrow turns.', `A multiplies every arrow by ${num(l)}. ${rest}`];
   }
-
-  // Sliders
-  const allConst = state.isConstA && state.isConstB && state.isConstC;
-  slidersContainer.style.opacity = allConst ? '1' : '0.3';
-  sliderA.disabled = !state.isConstA;
-  sliderB.disabled = !state.isConstB;
-  sliderC.disabled = !state.isConstC;
-
-  if (state.isConstA) { sliderA.value = state.constA; sliderAVal.textContent = state.constA.toFixed(1); }
-  if (state.isConstB) { sliderB.value = state.constB; sliderBVal.textContent = state.constB.toFixed(1); }
-  if (state.isConstC) { sliderC.value = state.constC; sliderCVal.textContent = state.constC.toFixed(1); }
-
-  state.needsFullRedraw = true;
-}
-
-function getABC(x, y) {
-  return {
-    a: evalExpr(state.exprA, x, y, state.constA),
-    b: evalExpr(state.exprB, x, y, state.constB),
-    c: evalExpr(state.exprC, x, y, state.constC),
-  };
-}
-
-// ═══════════════════════════════════════════════════════════════
-//  Linear Algebra
-// ═══════════════════════════════════════════════════════════════
-function eigenDecomp(a, b, c) {
-  const trace = a + c;
-  const det = a * c - b * b;
-  const disc_eigen = Math.max(0, trace * trace - 4 * det);
-  const sqrtD = Math.sqrt(disc_eigen);
-  const l1 = (trace + sqrtD) / 2;
-  const l2 = (trace - sqrtD) / 2;
-  let v1, v2;
-  if (Math.abs(b) > 1e-10) {
-    v1 = normalize([l1 - c, b]);
-    v2 = normalize([l2 - c, b]);
-  } else {
-    v1 = [1, 0]; v2 = [0, 1];
+  if (!still) {
+    if (e.kind === 'one') return ['Only one line does not turn.', seen ? 'Arrows on the red line stay on it. All the others turn, and so does this one. Drag v onto the red line to compare.' : 'All the other arrows turn, and so does this one. Drag v around. Can you find the line?'];
+    return ['This arrow turns.', 'Av is not on the same line as v. ' + (varies() ? local : seen ? 'Now drag v onto a red line. Does it still turn?' : 'Drag v around. There are two lines where it does not turn. Can you find them?')];
   }
-  return { l1, l2, v1, v2, det, discriminant: b * b - a * c };
+  const end = varies() ? ' ' + local : e.kind === 'one' ? ' On any other line, v turns.' : '';
+  const ask = e.kind === 'two' && !varies() ? ' Does every matrix have arrows like this? Try the rotation.' : end;
+  if (l === 0) return ['This arrow shrinks to nothing.', `Av is 0, so v is an eigenvector with eigenvalue 0. The determinant is 0 too: A flattens the whole plane onto one line.`];
+  if (l === 1) return ['This arrow does not change.', `Av is v itself, so v is an eigenvector with eigenvalue 1.${ask}`];
+  if (l < 0) return ['This arrow flips.', `Av points exactly backwards${l === -1 ? '' : ` and is ${size} times as long`}, still on the same line. So v is an eigenvector, with eigenvalue ${num(l)}.${end}`];
+  return [l > 1 ? 'This arrow only stretches.' : 'This arrow only shrinks.', `Av is ${size} times v, on the same line. So v is called an eigenvector, and ${size} is its eigenvalue.${ask}`];
 }
 
-function normalize(v) {
-  const len = Math.sqrt(v[0]*v[0] + v[1]*v[1]);
-  return len < 1e-12 ? [1, 0] : [v[0]/len, v[1]/len];
+/* ──── Drawing ──── */
+const canvas = $('canvas'), ctx = canvas.getContext('2d'), still = document.createElement('canvas');
+const C = { board: '#213c96', grid: 'rgba(183,197,250,.17)', axis: 'rgba(183,197,250,.5)', dim: '#cdd7f8', v: '#b7c5fa', yellow: '#ffdc50', red: '#ffa195', mint: '#7ff0c0', cyan: 'rgba(111,220,245,.6)' };
+const SHADES = { hyperbolic: [192, 71, 110], parabolic: [63, 163, 107], elliptic: [79, 134, 234] };
+let W = 0, H = 0, scale = 1, stillKey = '';
+const toX = x => W / 2 + x * scale, toY = y => H / 2 - y * scale, fromPx = (px, py) => [(px - W / 2) / scale, (H / 2 - py) / scale];
+
+function line(g, pts, color, width, dash = []) {
+  g.beginPath();
+  let open = false;
+  for (const [x, y] of pts) { if (!isFinite(x) || !isFinite(y)) { open = false; continue; } open ? g.lineTo(x, y) : g.moveTo(x, y); open = true; }
+  g.strokeStyle = color; g.lineWidth = width; g.setLineDash(dash); g.stroke(); g.setLineDash([]);
+}
+function arrow(g, x0, y0, x1, y1, color, width, head = 4.2 * width) {
+  const L = Math.hypot(x1 - x0, y1 - y0); if (L < 1.5) return;
+  const ux = (x1 - x0) / L, uy = (y1 - y0) / L, h = Math.min(head, L * 0.7);
+  line(g, [[x0, y0], [x1 - ux * h * 0.8, y1 - uy * h * 0.8]], color, width);
+  g.beginPath(); g.moveTo(x1, y1); g.lineTo(x1 - ux * h - uy * h * 0.42, y1 - uy * h + ux * h * 0.42); g.lineTo(x1 - ux * h + uy * h * 0.42, y1 - uy * h - ux * h * 0.42);
+  g.closePath(); g.fillStyle = color; g.fill();
 }
 
-// ═══════════════════════════════════════════════════════════════
-//  Coordinates
-// ═══════════════════════════════════════════════════════════════
-function w2s(x, y) {
-  const w = canvas._dw, h = canvas._dh;
-  const s = Math.min(w, h) / (2 * state.viewRange);
-  return [w / 2 + x * s, h / 2 - y * s];
-}
+/* Everything that does not depend on the arrow, kept until the matrix, the view or a checkbox changes. */
+function drawStill(dpr) {
+  const { show } = state, key = [W, H, dpr, state.range, state.text, matrixAt(0, 0), show.grid, show.moved, show.field, show.shade].join('|');
+  if (key === stillKey) return;
+  stillKey = key; still.width = canvas.width; still.height = canvas.height;
+  const g = still.getContext('2d'), step = [1, 2, 5, 10, 20, 50].find(s => state.range / s <= 10) ?? 100;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = C.board; g.fillRect(0, 0, W, H);
+  const xr = W / 2 / scale, yr = H / 2 / scale, steps = r => { const n = Math.floor(r / step), out = []; for (let i = -n; i <= n; i++) out.push(i * step); return out; };
 
-function s2w(px, py) {
-  const w = canvas._dw, h = canvas._dh;
-  const s = Math.min(w, h) / (2 * state.viewRange);
-  return [(px - w / 2) / s, -(py - h / 2) / s];
-}
-
-// ═══════════════════════════════════════════════════════════════
-//  Drawing Primitives
-// ═══════════════════════════════════════════════════════════════
-function drawArrow(c, x, y, dir, len, color, lw) {
-  const [sx, sy] = w2s(x, y);
-  const [ex, ey] = w2s(x + dir[0] * len, y + dir[1] * len);
-  c.strokeStyle = color;
-  c.lineWidth = lw || 1.5;
-  c.beginPath(); c.moveTo(sx, sy); c.lineTo(ex, ey); c.stroke();
-  const angle = Math.atan2(ey - sy, ex - sx);
-  const hl = 5;
-  c.fillStyle = color;
-  c.beginPath();
-  c.moveTo(ex, ey);
-  c.lineTo(ex - hl * Math.cos(angle - 0.4), ey - hl * Math.sin(angle - 0.4));
-  c.lineTo(ex - hl * Math.cos(angle + 0.4), ey - hl * Math.sin(angle + 0.4));
-  c.closePath(); c.fill();
-}
-
-// ═══════════════════════════════════════════════════════════════
-//  Discriminant Background (pixel buffer, cached)
-// ═══════════════════════════════════════════════════════════════
-function computeDiscriminantImage() {
-  const dpr = window.devicePixelRatio || 1;
-  const pw = canvas.width, ph = canvas.height;
-  const step = Math.max(4, Math.floor(8 * dpr)); // coarser for perf with functions
-  const imgData = ctx.createImageData(pw, ph);
-  const data = imgData.data;
-
-  for (let py = 0; py < ph; py += step) {
-    for (let px = 0; px < pw; px += step) {
-      const [x, y] = s2w(px / dpr, py / dpr);
-      const { a, b, c } = getABC(x, y);
-      const disc = b * b - a * c;
-      let r, g, bl, alpha;
-      if (disc > 0.01) {
-        const t = Math.min(Math.abs(disc) * 0.12, 0.45);
-        r = 255; g = 80; bl = 80; alpha = t * 255;
-      } else if (disc < -0.01) {
-        const t = Math.min(Math.abs(disc) * 0.12, 0.45);
-        r = 80; g = 140; bl = 255; alpha = t * 255;
-      } else {
-        r = 80; g = 200; bl = 120; alpha = 35;
-      }
-      for (let dy = 0; dy < step && py + dy < ph; dy++) {
-        for (let dx = 0; dx < step && px + dx < pw; dx++) {
-          const i = ((py + dy) * pw + (px + dx)) * 4;
-          data[i] = r; data[i+1] = g; data[i+2] = bl; data[i+3] = alpha;
-        }
-      }
+  if (show.shade) {
+    const cell = 5, cols = Math.ceil(W / cell) + 1, rows = Math.ceil(H / cell) + 1, n = Array.from({ length: cols * rows }, (_, i) => typeNumber(matrixAt(...fromPx((i % cols + 0.5) * cell, (Math.floor(i / cols) + 0.5) * cell))));
+    for (let i = 0; i < n.length; i++) {
+      if (isNaN(n[i])) continue;
+      const edge = (i % cols < cols - 1 && n[i] * n[i + 1] < 0) || n[i] * n[i + cols] < 0, type = edge ? 'parabolic' : typeName(n[i]);
+      g.fillStyle = `rgba(${SHADES[type]},${type === 'parabolic' ? 1 : Math.min(0.75, 0.35 + Math.abs(n[i]) * 0.08)})`; g.fillRect(i % cols * cell, Math.floor(i / cols) * cell, cell, cell);
     }
   }
-  return imgData;
+  if (show.grid) { for (const x of steps(xr)) line(g, [[toX(x), 0], [toX(x), H]], C.grid, 1); for (const y of steps(yr)) line(g, [[0, toY(y)], [W, toY(y)]], C.grid, 1); }
+  line(g, [[0, toY(0)], [W, toY(0)]], C.axis, 1.2); line(g, [[toX(0), 0], [toX(0), H]], C.axis, 1.2);
+  g.font = '12px "JetBrains Mono", monospace'; g.fillStyle = C.dim;
+
+  if (show.moved) {
+    const R = Math.max(xr, yr), n = varies() ? 80 : 1, along = Array.from({ length: n + 1 }, (_, i) => -R + 2 * R * i / n);
+    const send = (x, y) => { const [a, b] = times(matrixAt(x, y), [x, y]); return [toX(a), toY(b)]; };
+    for (const k of steps(R)) { line(g, along.map(t => send(k, t)), C.cyan, 1.3); line(g, along.map(t => send(t, k)), C.cyan, 1.3); }
+  }
+  if (show.field) for (const x of steps(xr)) for (const y of steps(yr)) {
+    const A = matrixAt(x, y); if (!defined(A)) continue;
+    const e = eigen(A), px = toX(x), py = toY(y), r = Math.min(20, 0.36 * step * scale);
+    if (e.kind === 'none' || e.kind === 'every') { g.beginPath(); g.arc(px, py, 4, 0, 7); g.lineWidth = 1.5; g.strokeStyle = g.fillStyle = e.kind === 'every' ? (e.l < 0 ? C.mint : C.red) : C.dim; e.kind === 'every' ? g.fill() : g.stroke(); }
+    for (const { l, u } of e.lines) for (const s of [1, -1]) arrow(g, px, py, px + s * r * u[0], py - s * r * u[1], l < 0 ? C.mint : C.red, 1.5, 6);
+  }
+  // the numbers sit along the edges, where they never run into the circle
+  g.font = '12px "JetBrains Mono", monospace'; g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = C.board; g.fillStyle = C.dim;
+  const number = (v, x, y) => { g.strokeText(short(v), x, y); g.fillText(short(v), x, y); };
+  g.textAlign = 'center'; for (const x of steps(xr - 34 / scale)) number(x, toX(x), H - 3);
+  g.textAlign = 'left'; for (const y of steps(yr - 24 / scale)) number(y, 1, toY(y) + 4);
 }
 
-function drawDiscriminant() {
-  const key = `${canvas.width},${canvas.height},${state.strA},${state.strB},${state.strC},${state.viewRange}`;
-  if (state.discrimCacheKey !== key) {
-    state.discrimCache = computeDiscriminantImage();
-    state.discrimCacheKey = key;
+/* The part of the segment that is inside a box, as [start, end] from 0 to 1, or null. */
+function inside(x0, y0, x1, y1, [l, t, r, b]) {
+  let from = 0, to = 1;
+  for (const [p, q] of [[x0 - x1, x0 - l], [x1 - x0, r - x0], [y0 - y1, y0 - t], [y1 - y0, b - y0]]) {
+    if (p === 0) { if (q < 0) return null; } else if (p < 0) from = Math.max(from, q / p); else to = Math.min(to, q / p);
   }
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.putImageData(state.discrimCache, 0, 0);
-  ctx.restore();
-}
-
-// ═══════════════════════════════════════════════════════════════
-//  Grid Layers
-// ═══════════════════════════════════════════════════════════════
-function drawOriginalGrid() {
-  const range = state.viewRange;
-  ctx.strokeStyle = 'rgba(255,255,255,0.07)';
-  ctx.lineWidth = 0.5;
-  for (let i = -Math.floor(range); i <= Math.floor(range); i++) {
-    let [x1, y1] = w2s(i, -range); let [x2, y2] = w2s(i, range);
-    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-    [x1, y1] = w2s(-range, i); [x2, y2] = w2s(range, i);
-    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-  }
-}
-
-function drawAxes() {
-  const range = state.viewRange;
-  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
-  ctx.lineWidth = 1.2;
-  let [x1, y1] = w2s(-range, 0); let [x2, y2] = w2s(range, 0);
-  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-  [x1, y1] = w2s(0, -range); [x2, y2] = w2s(0, range);
-  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-
-  ctx.fillStyle = 'rgba(255,255,255,0.25)';
-  ctx.font = '10px JetBrains Mono';
-  ctx.textAlign = 'center';
-  for (let i = -Math.floor(range); i <= Math.floor(range); i++) {
-    if (i === 0) continue;
-    const [tx, ty] = w2s(i, 0); ctx.fillText(i, tx, ty + 13);
-    const [tx2, ty2] = w2s(0, i); ctx.fillText(i, tx2 - 13, ty2 + 4);
-  }
-}
-
-function drawTransformedGrid() {
-  const range = state.viewRange;
-  const steps = 40;
-
-  ctx.strokeStyle = 'rgba(80,220,255,0.35)';
-  ctx.lineWidth = 1.2;
-
-  for (let gx = -Math.floor(range); gx <= Math.floor(range); gx++) {
-    ctx.beginPath();
-    for (let i = 0; i <= steps; i++) {
-      const y = -range + (2 * range * i) / steps;
-      const { a, b, c } = getABC(gx, y);
-      const tx = a * gx + b * y, ty = b * gx + c * y;
-      const [sx, sy] = w2s(tx, ty);
-      i === 0 ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy);
-    }
-    ctx.stroke();
-  }
-
-  for (let gy = -Math.floor(range); gy <= Math.floor(range); gy++) {
-    ctx.beginPath();
-    for (let i = 0; i <= steps; i++) {
-      const x = -range + (2 * range * i) / steps;
-      const { a, b, c } = getABC(x, gy);
-      const tx = a * x + b * gy, ty = b * x + c * gy;
-      const [sx, sy] = w2s(tx, ty);
-      i === 0 ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy);
-    }
-    ctx.stroke();
-  }
-
-  // Dots at intersections
-  ctx.fillStyle = 'rgba(80,220,255,0.45)';
-  for (let gx = -Math.floor(range); gx <= Math.floor(range); gx++) {
-    for (let gy = -Math.floor(range); gy <= Math.floor(range); gy++) {
-      const { a, b, c } = getABC(gx, gy);
-      const [sx, sy] = w2s(a * gx + b * gy, b * gx + c * gy);
-      ctx.beginPath(); ctx.arc(sx, sy, 2.5, 0, Math.PI * 2); ctx.fill();
-    }
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════
-//  Eigenvectors
-// ═══════════════════════════════════════════════════════════════
-function drawEigenvectors() {
-  const range = state.viewRange;
-  const arrowLen = 0.32;
-  for (let x = -Math.floor(range); x <= Math.floor(range); x++) {
-    for (let y = -Math.floor(range); y <= Math.floor(range); y++) {
-      const { a, b, c } = getABC(x, y);
-      const { l1, l2, v1, v2 } = eigenDecomp(a, b, c);
-      const c1 = l1 >= 0 ? 'rgba(255,100,100,0.65)' : 'rgba(100,160,255,0.65)';
-      const c2 = l2 >= 0 ? 'rgba(255,100,100,0.65)' : 'rgba(100,160,255,0.65)';
-      drawArrow(ctx, x, y, v1, arrowLen, c1);
-      drawArrow(ctx, x, y, [-v1[0], -v1[1]], arrowLen, c1);
-      drawArrow(ctx, x, y, v2, arrowLen, c2);
-      drawArrow(ctx, x, y, [-v2[0], -v2[1]], arrowLen, c2);
-    }
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════
-//  Selected Point + Unit Circle Deformation
-// ═══════════════════════════════════════════════════════════════
-function drawSelectedMarker() {
-  const { x, y } = state.selectedPoint;
-  const [sx, sy] = w2s(x, y);
-  const pulse = 0.5 + 0.5 * Math.sin(state.animT * 3);
-  ctx.strokeStyle = `rgba(255,220,80,${0.4 + pulse * 0.3})`;
-  ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(sx, sy, 8 + pulse * 3, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,220,80,0.85)';
-  ctx.beginPath(); ctx.arc(sx, sy, 3, 0, Math.PI * 2); ctx.fill();
-}
-
-function drawUnitCircleDeformation() {
-  const { x: px, y: py } = state.selectedPoint;
-  const scale = Math.min(canvas._dw, canvas._dh) / (2 * state.viewRange);
-  const circR = 0.6;
-
-  // Dashed original circle
-  const [sx, sy] = w2s(px, py);
-  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-  ctx.lineWidth = 1;
-  ctx.setLineDash([4, 4]);
-  ctx.beginPath(); ctx.arc(sx, sy, circR * scale, 0, Math.PI * 2); ctx.stroke();
-  ctx.setLineDash([]);
-
-  // Transformed ellipse
-  const { a, b, c } = getABC(px, py);
-  const N = 100;
-
-  // Glow
-  ctx.strokeStyle = 'rgba(255,220,80,0.15)';
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  for (let i = 0; i <= N; i++) {
-    const theta = (i / N) * Math.PI * 2;
-    const ux = Math.cos(theta) * circR, uy = Math.sin(theta) * circR;
-    const [dx, dy] = w2s(px + a*ux + b*uy, py + b*ux + c*uy);
-    i === 0 ? ctx.moveTo(dx, dy) : ctx.lineTo(dx, dy);
-  }
-  ctx.stroke();
-
-  // Solid
-  ctx.strokeStyle = 'rgba(255,220,80,0.7)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  for (let i = 0; i <= N; i++) {
-    const theta = (i / N) * Math.PI * 2;
-    const ux = Math.cos(theta) * circR, uy = Math.sin(theta) * circR;
-    const [dx, dy] = w2s(px + a*ux + b*uy, py + b*ux + c*uy);
-    i === 0 ? ctx.moveTo(dx, dy) : ctx.lineTo(dx, dy);
-  }
-  ctx.stroke();
-
-  // Eigenvectors at selected point
-  const { l1, l2, v1, v2 } = eigenDecomp(a, b, c);
-  const col = l => l >= 0 ? 'rgba(255,130,130,0.85)' : 'rgba(130,180,255,0.85)';
-  const eS = circR;
-  drawArrow(ctx, px, py, [v1[0]*l1*eS, v1[1]*l1*eS], 1, col(l1), 2);
-  drawArrow(ctx, px, py, [-v1[0]*l1*eS, -v1[1]*l1*eS], 1, col(l1), 2);
-  drawArrow(ctx, px, py, [v2[0]*l2*eS, v2[1]*l2*eS], 1, col(l2), 2);
-  drawArrow(ctx, px, py, [-v2[0]*l2*eS, -v2[1]*l2*eS], 1, col(l2), 2);
-}
-
-// ═══════════════════════════════════════════════════════════════
-//  Render (no OffscreenCanvas — direct draw with caching)
-// ═══════════════════════════════════════════════════════════════
-// We cache the static layers as a regular canvas element (broad compat)
-let cacheCanvas = document.createElement('canvas');
-let cacheCtx = cacheCanvas.getContext('2d');
-let cacheValid = false;
-
-function renderStaticLayers() {
-  const dpr = window.devicePixelRatio || 1;
-  cacheCanvas.width = canvas.width;
-  cacheCanvas.height = canvas.height;
-  cacheCtx.scale(dpr, dpr);
-
-  cacheCtx.fillStyle = '#0d0d14';
-  cacheCtx.fillRect(0, 0, canvas._dw, canvas._dh);
-
-  // Draw discriminant directly to main canvas first (putImageData needs it)
-  // then blit main to cache... actually let's just compose:
-  // For the discriminant we need putImageData which ignores transforms,
-  // so we do it on the cache canvas specially:
-  if (state.showDiscriminant) {
-    const key = `${canvas.width},${canvas.height},${state.strA},${state.strB},${state.strC},${state.viewRange}`;
-    if (state.discrimCacheKey !== key) {
-      state.discrimCache = computeDiscriminantImage();
-      state.discrimCacheKey = key;
-    }
-    // putImageData ignores transform, so reset first
-    cacheCtx.save();
-    cacheCtx.setTransform(1, 0, 0, 1, 0, 0);
-    cacheCtx.putImageData(state.discrimCache, 0, 0);
-    cacheCtx.restore();
-  }
-
-  // Now the rest uses the scaled context
-  if (state.showOrigGrid) {
-    // Draw on cache context
-    const range = state.viewRange;
-    cacheCtx.strokeStyle = 'rgba(255,255,255,0.07)';
-    cacheCtx.lineWidth = 0.5;
-    for (let i = -Math.floor(range); i <= Math.floor(range); i++) {
-      let [x1, y1] = w2s(i, -range); let [x2, y2] = w2s(i, range);
-      cacheCtx.beginPath(); cacheCtx.moveTo(x1, y1); cacheCtx.lineTo(x2, y2); cacheCtx.stroke();
-      [x1, y1] = w2s(-range, i); [x2, y2] = w2s(range, i);
-      cacheCtx.beginPath(); cacheCtx.moveTo(x1, y1); cacheCtx.lineTo(x2, y2); cacheCtx.stroke();
-    }
-  }
-
-  // Axes on cache
-  {
-    const range = state.viewRange;
-    cacheCtx.strokeStyle = 'rgba(255,255,255,0.18)';
-    cacheCtx.lineWidth = 1.2;
-    let [x1, y1] = w2s(-range, 0); let [x2, y2] = w2s(range, 0);
-    cacheCtx.beginPath(); cacheCtx.moveTo(x1, y1); cacheCtx.lineTo(x2, y2); cacheCtx.stroke();
-    [x1, y1] = w2s(0, -range); [x2, y2] = w2s(0, range);
-    cacheCtx.beginPath(); cacheCtx.moveTo(x1, y1); cacheCtx.lineTo(x2, y2); cacheCtx.stroke();
-    cacheCtx.fillStyle = 'rgba(255,255,255,0.25)';
-    cacheCtx.font = '10px JetBrains Mono';
-    cacheCtx.textAlign = 'center';
-    for (let i = -Math.floor(range); i <= Math.floor(range); i++) {
-      if (i === 0) continue;
-      const [tx, ty] = w2s(i, 0); cacheCtx.fillText(i, tx, ty + 13);
-      const [tx2, ty2] = w2s(0, i); cacheCtx.fillText(i, tx2 - 13, ty2 + 4);
-    }
-  }
-
-  // Transformed grid on cache
-  if (state.showXformGrid) {
-    const range = state.viewRange;
-    const steps = 40;
-    cacheCtx.strokeStyle = 'rgba(80,220,255,0.35)';
-    cacheCtx.lineWidth = 1.2;
-
-    for (let gx = -Math.floor(range); gx <= Math.floor(range); gx++) {
-      cacheCtx.beginPath();
-      for (let i = 0; i <= steps; i++) {
-        const y = -range + (2 * range * i) / steps;
-        const { a, b, c } = getABC(gx, y);
-        const tx = a * gx + b * y, ty = b * gx + c * y;
-        const [sx, sy] = w2s(tx, ty);
-        i === 0 ? cacheCtx.moveTo(sx, sy) : cacheCtx.lineTo(sx, sy);
-      }
-      cacheCtx.stroke();
-    }
-    for (let gy = -Math.floor(range); gy <= Math.floor(range); gy++) {
-      cacheCtx.beginPath();
-      for (let i = 0; i <= steps; i++) {
-        const x = -range + (2 * range * i) / steps;
-        const { a, b, c } = getABC(x, gy);
-        const tx = a * x + b * gy, ty = b * x + c * gy;
-        const [sx, sy] = w2s(tx, ty);
-        i === 0 ? cacheCtx.moveTo(sx, sy) : cacheCtx.lineTo(sx, sy);
-      }
-      cacheCtx.stroke();
-    }
-    cacheCtx.fillStyle = 'rgba(80,220,255,0.45)';
-    for (let gx = -Math.floor(range); gx <= Math.floor(range); gx++) {
-      for (let gy = -Math.floor(range); gy <= Math.floor(range); gy++) {
-        const { a, b, c } = getABC(gx, gy);
-        const [sx, sy] = w2s(a*gx + b*gy, b*gx + c*gy);
-        cacheCtx.beginPath(); cacheCtx.arc(sx, sy, 2.5, 0, Math.PI * 2); cacheCtx.fill();
-      }
-    }
-  }
-
-  // Eigenvectors on cache
-  if (state.showEigenvectors) {
-    const range = state.viewRange;
-    const arrowLen = 0.32;
-    for (let x = -Math.floor(range); x <= Math.floor(range); x++) {
-      for (let y = -Math.floor(range); y <= Math.floor(range); y++) {
-        const { a, b, c } = getABC(x, y);
-        const { l1, l2, v1, v2 } = eigenDecomp(a, b, c);
-        const c1 = l1 >= 0 ? 'rgba(255,100,100,0.65)' : 'rgba(100,160,255,0.65)';
-        const c2 = l2 >= 0 ? 'rgba(255,100,100,0.65)' : 'rgba(100,160,255,0.65)';
-        // Draw arrows on cache
-        const drawA = (ox, oy, dir, len, col) => {
-          const [sx2, sy2] = w2s(ox, oy);
-          const [ex, ey] = w2s(ox + dir[0]*len, oy + dir[1]*len);
-          cacheCtx.strokeStyle = col; cacheCtx.lineWidth = 1.5;
-          cacheCtx.beginPath(); cacheCtx.moveTo(sx2, sy2); cacheCtx.lineTo(ex, ey); cacheCtx.stroke();
-          const ang = Math.atan2(ey-sy2, ex-sx2);
-          cacheCtx.fillStyle = col; cacheCtx.beginPath();
-          cacheCtx.moveTo(ex, ey);
-          cacheCtx.lineTo(ex - 5*Math.cos(ang-0.4), ey - 5*Math.sin(ang-0.4));
-          cacheCtx.lineTo(ex - 5*Math.cos(ang+0.4), ey - 5*Math.sin(ang+0.4));
-          cacheCtx.closePath(); cacheCtx.fill();
-        };
-        drawA(x, y, v1, arrowLen, c1);
-        drawA(x, y, [-v1[0],-v1[1]], arrowLen, c1);
-        drawA(x, y, v2, arrowLen, c2);
-        drawA(x, y, [-v2[0],-v2[1]], arrowLen, c2);
-      }
-    }
-  }
-
-  cacheValid = true;
+  return from < to ? [from, to] : null;
 }
 
 function draw() {
-  if (state.needsFullRedraw) {
-    renderStaticLayers();
-    state.needsFullRedraw = false;
+  const dpr = window.devicePixelRatio || 1;
+  W = $('plot').clientWidth; H = $('plot').clientHeight; if (!W || !H) return;
+  const cw = Math.round(W * dpr), ch = Math.round(H * dpr);
+  if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+  scale = Math.min(W, H) / (2 * state.range);
+  drawStill(dpr);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(still, 0, 0); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const [px, py] = centre(), ox = toX(px), oy = toY(py), A = here(), ok = defined(A), { show } = state;
+  const at = ([x, y]) => [ox + x * scale, oy - y * scale], ring = Array.from({ length: 145 }, (_, i) => [Math.cos(i * 2.5 * DEG), Math.sin(i * 2.5 * DEG)]);
+  const v = [Math.cos(state.angle * DEG), Math.sin(state.angle * DEG)], tip = at(v);
+  $('tip').style.transform = `translate(${tip[0]}px, ${tip[1]}px)`;
+  $('centre').style.transform = `translate(${ox}px, ${oy}px)`; $('centre').hidden = !varies();
+  if (show.circle) line(ctx, ring.map(at), C.dim, 2, [6, 5]);
+  const walls = [[0, toY(0), W, toY(0), 25], [toX(0), 0, toX(0), H, 25]], image = [], boxes = [[tip[0] - 14, tip[1] - 14, tip[0] + 14, tip[1] + 14]], todo = [];
+  if (ok) {
+    const { Av, e, still: same, l, length, turn } = look(A, state.angle), end = at(Av);
+    if (show.circle) {
+      image.push(...ring.map(u => at(times(A, u))));
+      ctx.beginPath(); image.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.fillStyle = 'rgba(255,220,80,.13)'; ctx.fill();
+    }
+    // the eigenvector lines, from the matrix itself (they are the axes of the ellipse only when A is symmetric)
+    if (show.lines) {
+      const far = 2 * (W + H) / scale, on = e.lines.find(q => same && q.l === l);
+      for (const q of e.lines) {
+        const a = at(q.u.map(t => -t * far)), b = at(q.u.map(t => t * far));
+        line(ctx, [a, b], C.red, 1.6); walls.push([...a, ...b, 28]);
+        for (const s of [1, -1]) { const [x, y] = at(q.u.map(t => t * s)); ctx.beginPath(); ctx.arc(x, y, 5.5, 0, 7); ctx.fillStyle = C.board; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = C.red; ctx.stroke(); boxes.push([x - 6, y - 6, x + 6, y + 6]); }
+      }
+      line(ctx, image, C.yellow, 3);
+      for (const q of e.lines) {
+        const to = at(q.u.map(t => t * q.l)); arrow(ctx, ox, oy, ...to, C.red, 5); walls.push([ox, oy, ...to, 40]);
+        if (q !== on) todo.push({ text: '×' + num(q.l) + (q.l < 0 ? ', flips' : ''), at: q.l ? to : at(q.u), from: [ox, oy], dir: q.angle * DEG + (q.l < 0 ? Math.PI : 0), color: C.red, size: 20 });
+      }
+      if (e.kind === 'every') {
+        const r = Math.max(1, Math.abs(e.l));
+        for (let i = 0; i < 24; i++) line(ctx, [[ox, oy], at([r * Math.cos(i * 15 * DEG), r * Math.sin(i * 15 * DEG)])], C.red, 1.4);
+        const a = (Math.sin(state.angle * DEG) > 0 ? -90 : 90) * DEG; todo.push({ text: `every direction: ×${num(e.l)}`, at: at([r * Math.cos(a), r * Math.sin(a)]), from: [ox, oy], dir: a, color: C.red, size: 16 });
+      }
+    }
+    else line(ctx, image, C.yellow, 3);
+    // the angle between v and Av
+    const a0 = state.angle * DEG, a1 = a0 + turn * DEG, r = Math.max(24, 0.46 * Math.min(1, length) * scale);
+    if (!same && Math.abs(turn) > 2) {
+      const pts = Array.from({ length: 41 }, (_, i) => { const a = a0 + (a1 - a0) * i / 40; return [ox + r * Math.cos(a), oy - r * Math.sin(a)]; });
+      line(ctx, pts, '#fff', 2.5); walls.push([...pts[0], ...pts[20], 30], [...pts[20], ...pts[40], 30]);
+    }
+    // v and Av; on the same line the shorter one goes on top
+    const both = [[tip, C.v, 1], [end, '#fff', length]]; if (same && l > 0 && length < 1 || same && l === 1) both.reverse();
+    if (same && l === 1) { arrow(ctx, ox, oy, ...tip, '#fff', 11, 30); arrow(ctx, ox, oy, ...tip, C.v, 5, 18); }
+    else { if (!same || length >= 1 || l <= 0) both.sort((a, b) => b[2] - a[2]); for (const [to, color] of both) arrow(ctx, ox, oy, ...to, color, 6); }
+    walls.push([ox, oy, ...tip, 40], [ox, oy, ...end, 40]);
+    const times_ = l === 1 ? 'Av = v' : l === -1 ? `Av = ${MINUS}v` : l === 0 ? 'Av = 0' : `Av = ${num(l ?? 0)}v`;
+    todo.unshift({ text: same ? times_ : `Av${W < 560 ? '\nturned\n' : ', turned '}${degrees(Math.abs(turn))}`, at: end, from: [ox, oy], dir: length > 1e-6 ? Math.atan2(Av[1], Av[0]) : a0 + Math.PI, color: same ? C.red : '#fff', size: 18 });
   }
+  if (!ok) arrow(ctx, ox, oy, ...tip, C.v, 6);
+  todo.push({ text: state.moved ? 'v' : 'v, drag me', at: tip, from: [ox, oy], dir: state.angle * DEG, color: C.v, size: 18, gap: 18 });
+  // the point at the centre, and the handle at the tip of v
+  ctx.beginPath(); ctx.arc(ox, oy, varies() ? 8 : 5, 0, 7); ctx.fillStyle = '#fff'; ctx.fill();
+  ctx.beginPath(); ctx.arc(...tip, 13, 0, 7); ctx.fillStyle = 'rgba(183,197,250,.25)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = C.v; ctx.stroke();
 
-  const dpr = window.devicePixelRatio || 1;
-  // Blit cache to main canvas
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(cacheCanvas, 0, 0);
-  ctx.restore();
-
-  // Animated overlays
-  drawSelectedMarker();
-  if (state.showDeformation) drawUnitCircleDeformation();
+  // each label takes the free place nearest to where it would like to be
+  const view = [8, 8, W - 8, H - 8];
+  for (const { text, at: [x1, y1], from, dir, color, size, gap = 10 } of todo) {
+    const px = W < 560 ? Math.min(size, 15) : size, rows = text.split('\n'); ctx.font = `700 ${px}px "JetBrains Mono", monospace`;
+    const w = Math.max(...rows.map(t => ctx.measureText(t).width)), h = px * (1.15 * rows.length - 0.15), part = inside(...from, x1, y1, view), t = part ? part[1] : 1, x = from[0] + (x1 - from[0]) * t, y = from[1] + (y1 - from[1]) * t;
+    let best = null, least = Infinity;
+    for (const more of [0, 10, 24, 44, 70, 110]) for (let k = 0; k < 24; k++) {
+      const off = Math.ceil(k / 2) * (k % 2 ? 1 : -1) * 15 * DEG, a = dir + off, cx = x + Math.cos(a) * (gap + more + w / 2), cy = y - Math.sin(a) * (gap + more + h / 2);
+      const box = [cx - w / 2 - 4, cy - h / 2 - 3, cx + w / 2 + 4, cy + h / 2 + 3];
+      let cost = Math.abs(off) * 7 + more * 0.8;
+      if (box[0] < 4 || box[1] < 4 || box[2] > W - 4 || box[3] > H - 4) cost += 900;
+      for (const b of boxes) if (box[0] < b[2] && b[0] < box[2] && box[1] < b[3] && b[1] < box[3]) cost += 300;
+      for (const s of walls) if (inside(s[0], s[1], s[2], s[3], box)) cost += s[4];
+      if (image.some(([ix, iy]) => ix > box[0] && ix < box[2] && iy > box[1] && iy < box[3])) cost += 14;
+      if (cost < least) { least = cost; best = [cx, cy, box]; }
+    }
+    boxes.push(best[2]);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = 6; ctx.strokeStyle = C.board; ctx.fillStyle = color;
+    for (const paint of ['strokeText', 'fillText']) rows.forEach((t, i) => ctx[paint](t, best[0], best[1] + 1 + (i - (rows.length - 1) / 2) * px * 1.15));
+    ctx.textBaseline = 'alphabetic';
+  }
 }
 
-// ═══════════════════════════════════════════════════════════════
-//  Info Panel
-// ═══════════════════════════════════════════════════════════════
-function updateInfo() {
-  const { x, y } = state.selectedPoint;
-  const { a, b, c } = getABC(x, y);
-  const { l1, l2, det, discriminant } = eigenDecomp(a, b, c);
+/* ──── Text around the picture ──── */
+const STORY = [
+  { A: [2, 1, 1, 2], angle: 0 }, { A: [2, 1, 1, 2], angle: 45 }, { A: [0, -1, 1, 0], angle: 0 }, { A: [1, 1, 0, 1], angle: 90 },
+], MORE = [{ A: [0, 1, 1, 0], angle: 135 }, { A: [1, 1, 1, 1], angle: 135 }, { A: [1, 0, 0, 1], angle: 30 }, { A: ['1', 'x', 'x', 'y'], angle: 0 }];
+const setText = (id, s) => { if ($(id).innerHTML !== s) $(id).innerHTML = s; };
 
-  document.getElementById('info-point').textContent = `(${x.toFixed(2)}, ${y.toFixed(2)})`;
-  document.getElementById('info-det').textContent = det.toFixed(4);
-  document.getElementById('info-l1').textContent = l1.toFixed(4);
-  document.getElementById('info-l2').textContent = l2.toFixed(4);
-
-  const el = document.getElementById('info-disc');
-  el.textContent = discriminant.toFixed(4);
-  el.style.color = discriminant > 0.01 ? '#ff7070' : discriminant < -0.01 ? '#78b4ff' : '#60c878';
+function areaText(det) {
+  const size = Math.abs(det); if (size < 1e-9) return 'no area: the circle is flattened';
+  return (Math.abs(size - 1) < 1e-9 ? 'the circle keeps its area' : `the circle’s area becomes ${num(size)} times as big`) + (det < 0 ? '. It is also turned over, like a mirror image' : '');
 }
-
-// ═══════════════════════════════════════════════════════════════
-//  Resize
-// ═══════════════════════════════════════════════════════════════
-function resize() {
-  const dpr = window.devicePixelRatio || 1;
-  const rect = canvas.parentElement.getBoundingClientRect();
-  canvas.width = Math.round(rect.width * dpr);
-  canvas.height = Math.round(rect.height * dpr);
-  ctx.scale(dpr, dpr);
-  canvas._dw = rect.width;
-  canvas._dh = rect.height;
-  state.needsFullRedraw = true;
+function whereText() {
+  const at = state.hover ?? centre(), A = matrixAt(...at), name = `${state.hover ? 'Pointer' : 'Circle'} at ${pair(...at)}: `;
+  return name + (defined(A) ? NAMES.map((n, i) => `${n}=${short(A[i])}`).join(' ') + `, ${typeName(typeNumber(A))}` : 'A has no value');
 }
+function refresh() {
+  const A = here(), ok = defined(A), info = ok ? look(A, state.angle) : null, e = info?.e, { show } = state, [head, rest] = note();
+  setText('note', `<b>${head}</b>${rest}`);
+  setText('r-v', pair(Math.cos(state.angle * DEG), Math.sin(state.angle * DEG)));
+  setText('r-av', ok ? pair(...info.Av) : '–');
+  setText('r-turn', !ok || info.l === 0 ? '–' : degrees(Math.abs(info.turn)));
+  setText('r-len', ok ? '× ' + num(info.length) : '–');
+  $('r-turn').className = $('r-len').className = info?.still ? 'still' : '';
 
-// ═══════════════════════════════════════════════════════════════
-//  Interaction
-// ═══════════════════════════════════════════════════════════════
-canvas.addEventListener('click', e => {
-  const rect = canvas.getBoundingClientRect();
-  const [x, y] = s2w(e.clientX - rect.left, e.clientY - rect.top);
-  state.selectedPoint = { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
-  updateInfo();
-});
+  const small = s => `<small>${s}</small>`;
+  setText('f-values', !ok ? '–' : e.kind === 'two' ? `${num(e.lines[0].l)} and ${num(e.lines[1].l)}${small('the stretch on each eigenvector line')}`
+    : e.kind === 'one' ? `${num(e.lines[0].l)}, twice${small('but only one eigenvector line')}`
+    : e.kind === 'every' ? `${num(e.l)}, twice${small('the same stretch in every direction')}`
+    : `none are real${small(`complex: ${e.re ? num(e.re) + ' ' : ''}± ${Math.abs(e.im - 1) < 1e-9 ? '' : num(e.im)}i`)}`);
+  setText('f-det', ok ? num(e.det) + small(areaText(e.det)) : '–');
+  const form = (v, tail) => (v < 0 ? ` ${MINUS} ` : ' + ') + num(Math.abs(v)) + tail, tr = A[0] + A[3];
+  setText('m-sum', !ok ? '–' : `λ²${Math.abs(tr) < 1e-9 ? '' : form(-tr, 'λ')}${Math.abs(e.det) < 1e-9 ? '' : form(e.det, '')} = 0<br>` + (e.kind === 'none' ? 'no real answer' : 'λ = ' + (e.kind === 'every' ? [e.l] : e.lines.map(q => q.l)).map(l => +l.toFixed(4)).join(' or ').replace(/-/g, MINUS)));
+  setText('m-type', ok ? `${Math.abs(A[1] - A[2]) < 1e-9 ? 'b² − ad' : '((b + c)/2)² − ad'} = ${num(typeNumber(A))}, ${typeName(typeNumber(A))}` : '–');
+  $('f-here').hidden = !varies();
+  if (varies()) { setText('f-point', `The matrix at the point ${pair(...state.point)}`); setText('f-local', ok ? `a=${short(A[0])} b=${short(A[1])} c=${short(A[2])} d=${short(A[3])}` : 'no value'); }
 
-canvas.addEventListener('mousemove', e => {
-  const rect = canvas.getBoundingClientRect();
-  const [x, y] = s2w(e.clientX - rect.left, e.clientY - rect.top);
-  const { a, b, c } = getABC(x, y);
-  const disc = b*b - a*c;
-  const type = disc > 0.01 ? 'Hyperbolic' : disc < -0.01 ? 'Elliptic' : 'Parabolic';
-  tooltip.innerHTML = `(${x.toFixed(1)}, ${y.toFixed(1)})<br>a=${a.toFixed(2)}  b=${b.toFixed(2)}  c=${c.toFixed(2)}<br>${type}`;
-  tooltip.style.left = (e.clientX + 14) + 'px';
-  tooltip.style.top = (e.clientY + 14) + 'px';
-  tooltip.classList.add('visible');
-});
-canvas.addEventListener('mouseleave', () => tooltip.classList.remove('visible'));
+  const keys = { ...show, lines: show.lines && !!e?.lines.length };
+  document.querySelectorAll('[data-key]').forEach(el => el.hidden = !keys[el.dataset.key]);
+  $('where').hidden = !(varies() || show.shade || show.field); setText('where', whereText());
+  document.querySelectorAll('[data-show]').forEach(el => el.checked = show[el.dataset.show]);
 
-document.querySelector('.canvas-area').addEventListener('wheel', e => {
-  e.preventDefault();
-  state.viewRange = Math.max(1, Math.min(20, state.viewRange + e.deltaY * 0.005));
-  state.needsFullRedraw = true;
-}, { passive: false });
+  const goal = state.glide?.to ?? A, onLine = ok && look(goal, state.glide?.angle ?? state.angle).still, same = B => !varies() && B.every((t, i) => Math.abs(t - goal[i]) < 1e-9);
+  $('try').querySelectorAll('button').forEach((el, i) => el.setAttribute('aria-pressed', same(STORY[i].A) && (i > 1 || onLine === (i === 1))));
+  $('more').querySelectorAll('button').forEach((el, i) => el.setAttribute('aria-pressed', i === 3 ? MORE[3].A.every((t, j) => t === state.text[j]) : same(MORE[i].A)));
 
-// Debounced input handler (waits 150ms after last keystroke)
-let debounceTimer = null;
-function debouncedUpdate() {
-  clearTimeout(debounceTimer);
-  debounceTimer = setTimeout(updateExpressions, 150);
-}
-
-inputA.addEventListener('input', debouncedUpdate);
-inputB.addEventListener('input', () => { inputB2.value = inputB.value; debouncedUpdate(); });
-inputC.addEventListener('input', debouncedUpdate);
-
-sliderA.addEventListener('input', () => {
-  const v = parseFloat(sliderA.value);
-  inputA.value = v; sliderAVal.textContent = v.toFixed(1); updateExpressions();
-});
-sliderB.addEventListener('input', () => {
-  const v = parseFloat(sliderB.value);
-  inputB.value = v; inputB2.value = v; sliderBVal.textContent = v.toFixed(1); updateExpressions();
-});
-sliderC.addEventListener('input', () => {
-  const v = parseFloat(sliderC.value);
-  inputC.value = v; sliderCVal.textContent = v.toFixed(1); updateExpressions();
-});
-
-document.getElementById('toggle-discrim').addEventListener('change', e => { state.showDiscriminant = e.target.checked; state.needsFullRedraw = true; });
-document.getElementById('toggle-eigen').addEventListener('change', e => { state.showEigenvectors = e.target.checked; state.needsFullRedraw = true; });
-document.getElementById('toggle-orig-grid').addEventListener('change', e => { state.showOrigGrid = e.target.checked; state.needsFullRedraw = true; });
-document.getElementById('toggle-xform-grid').addEventListener('change', e => { state.showXformGrid = e.target.checked; state.needsFullRedraw = true; });
-document.getElementById('toggle-deform').addEventListener('change', e => { state.showDeformation = e.target.checked; });
-
-// ═══════════════════════════════════════════════════════════════
-//  Animation Loop
-// ═══════════════════════════════════════════════════════════════
-let lastTime = 0;
-function animate(timestamp) {
-  state.animT += (timestamp - lastTime) / 1000;
-  lastTime = timestamp;
+  const tip = $('tip'); tip.setAttribute('aria-valuenow', Math.round(state.angle));
+  tip.setAttribute('aria-valuetext', `v at ${short(state.angle)} degrees. ` + (!ok ? 'A has no value here.' : info.l === 0 ? 'Av is 0.' : info.still ? `Same line, Av is ${num(info.l)} times v.` : `Av is turned by ${degrees(Math.abs(info.turn))}.`));
+  $('centre').setAttribute('aria-label', `Point ${pair(...state.point)}. Arrow keys move it.`);
   draw();
-  updateInfo();
-  requestAnimationFrame(animate);
 }
 
-// ═══════════════════════════════════════════════════════════════
-//  Init
-// ═══════════════════════════════════════════════════════════════
-window.addEventListener('resize', resize);
-resize();
-updateExpressions();
-requestAnimationFrame(animate);
+/* ──── Changing the matrix ──── */
+$('cells').innerHTML = NAMES.map((n, i) => `<div class="cell"><label for="t-${n}">${n}</label><input type="text" id="t-${n}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="${n}, ${PLACES[i]}"><input type="range" id="s-${n}" min="-5" max="5" step="0.1" aria-label="${n}, ${PLACES[i]}"></div>`).join('');
+const boxes = NAMES.map(n => $('t-' + n)), sliders = NAMES.map(n => $('s-' + n));
 
-})();
+function readAll() {
+  if ($('symmetric').checked) state.text[2] = state.text[1];
+  state.text.forEach((t, i) => { const r = readEntry(t); state.errors[i] = r.error ?? null; if (!r.error) state.entries[i] = r; });
+  showBoxes();
+}
+function showBoxes() {
+  const linked = $('symmetric').checked;
+  boxes.forEach((el, i) => {
+    const e = state.entries[i];
+    if (document.activeElement !== el || (i === 2 && linked)) el.value = state.text[i].replace(/^-/, MINUS);
+    el.classList.toggle('formula', el.value.length > 5); el.classList.toggle('wrong', !!state.errors[i]);
+    el.disabled = i === 2 && linked;
+    sliders[i].disabled = el.disabled || !!e.fn; sliders[i].style.opacity = e.fn ? 0.35 : 1;
+    if (!e.fn) sliders[i].value = e.value;
+  });
+  const bad = state.errors.findIndex((e, i) => e && !(i === 2 && linked)), e = state.entries[bad];
+  $('message').textContent = bad < 0 ? '' : state.errors[bad] === 'loading' ? 'Loading the formula reader…' : state.errors[bad] === 'offline' ? 'Formulas need math.js, which did not load. Numbers still work.'
+    : `${state.errors[bad] === 'empty' ? `The box for ${NAMES[bad]} is empty` : 'That is not a real number or a formula in x and y'}, so ${NAMES[bad]} is still ${e.fn ? 'the last formula' : num(e.value)}.`;
+}
+function fitted() { if (varies()) return 5; const A = here(); return Math.min(20, Math.max(1.9, 1.24 * longest(state.glide?.to ?? A))); }
+function stopGlide() { if (state.glide) { cancelAnimationFrame(state.glide.raf); state.angle = state.glide.angle; state.range = state.glide.range; state.glide = null; } }
+function changed(before) {
+  readAll();
+  if (varies() !== before) { state.range = fitted(); if (varies()) $('formulas').open = true; }
+  else if (!varies()) { const need = fitted(); if (need > state.range) state.range = Math.min(20, need * 1.15); else if (need < state.range * 0.45) state.range = need; }
+  refresh();
+}
+boxes.forEach((el, i) => {
+  el.addEventListener('input', () => { stopGlide(); const was = varies(); state.text[i] = el.value; changed(was); });
+  el.addEventListener('blur', () => { if (state.errors[i] && !['loading', 'offline'].includes(state.errors[i]) && !state.entries[i].fn) { state.text[i] = String(+state.entries[i].value.toFixed(4)); readAll(); } else showBoxes(); refresh(); });
+});
+sliders.forEach((el, i) => el.addEventListener('input', () => { stopGlide(); const was = varies(); state.text[i] = String(+(+el.value).toFixed(1)); changed(was); }));
+$('symmetric').addEventListener('change', () => { stopGlide(); changed(varies()); });
+
+/* A button sets up the matrix, the arrow and the view. The arrow glides there, unless the visitor prefers less motion. */
+function setUp({ A, angle }) {
+  stopGlide();
+  const from = { A: here(), angle: state.angle, range: state.range }, was = varies();
+  if ($('symmetric').checked && A[1] !== A[2]) $('symmetric').checked = false;
+  state.text = A.map(String); readAll();
+  const now = varies();
+  Object.assign(state.show, { lines: true, circle: true, field: now, shade: now });
+  if (now) { state.point = [1, 2]; $('formulas').open = true; }
+  const jump = was || now || !defined(from.A) || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (jump) { state.angle = angle; state.range = fitted(); return refresh(); }
+  const turn = ((angle - from.angle + 540) % 360) - 180, glide = state.glide = { to: A, angle, now: from.A }, start = performance.now();
+  glide.range = fitted();
+  const step = time => {
+    const t = Math.min(1, Math.max(0, (time - start) / 900)), k = t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2;
+    if (t === 1) { stopGlide(); return refresh(); }
+    glide.now = from.A.map((s, i) => s + (A[i] - s) * k); state.angle = (from.angle + turn * k + 360) % 360; state.range = from.range + (glide.range - from.range) * k;
+    refresh(); glide.raf = requestAnimationFrame(step);
+  };
+  glide.raf = requestAnimationFrame(step); refresh();
+}
+$('try').querySelectorAll('button').forEach((el, i) => el.addEventListener('click', () => setUp(STORY[i])));
+$('more').querySelectorAll('button').forEach((el, i) => el.addEventListener('click', () => setUp(MORE[i])));
+document.querySelectorAll('[data-show]').forEach(el => el.addEventListener('change', () => { state.show[el.dataset.show] = el.checked; refresh(); }));
+
+/* ──── Turning the arrow ──── */
+/* All directions, 0 to 360, that lie on an eigenvector line. */
+function lineAngles() { const A = here(); return defined(A) ? eigen(A).lines.flatMap(q => [q.angle, q.angle + 180]).map(a => (a + 360) % 360) : []; }
+const apart = (a, b) => ((b - a + 540) % 360) - 180;
+function turnTo(angle) { stopGlide(); state.angle = (angle + 360) % 360; state.moved = true; refresh(); }
+function aim(event) {
+  const r = canvas.getBoundingClientRect(), [px, py] = centre(), dx = event.clientX - r.left - toX(px), dy = toY(py) - event.clientY + r.top;
+  if (Math.hypot(dx, dy) < 6) return;
+  const raw = Math.atan2(dy, dx) / DEG, near = lineAngles().sort((a, b) => Math.abs(apart(raw, a)) - Math.abs(apart(raw, b)))[0];
+  turnTo(near !== undefined && Math.abs(apart(raw, near)) < 3 ? near : Math.round(raw));
+}
+function movePoint(event) { const r = canvas.getBoundingClientRect(), [x, y] = fromPx(event.clientX - r.left, event.clientY - r.top); state.point = [x, y].map(t => Math.round(t * 10) / 10); state.hover = null; refresh(); }
+function drag(el, act, start = () => true) {
+  let on = false;
+  el.addEventListener('pointerdown', e => { if (e.button || !start(e)) return; on = true; el.setPointerCapture(e.pointerId); act(e); });
+  el.addEventListener('pointermove', e => { if (on) act(e); });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, () => on = false);
+}
+const act = e => varies() ? movePoint(e) : aim(e);
+let finger = false;
+drag($('tip'), aim); drag($('centre'), movePoint);
+drag(canvas, act, e => !(finger = e.pointerType !== 'mouse'));          // a finger on the graph scrolls the page; a tap still points the arrow
+canvas.addEventListener('click', e => { if (finger) act(e); });
+$('tip').addEventListener('keydown', e => {
+  const dir = { ArrowRight: -1, ArrowDown: -1, ArrowLeft: 1, ArrowUp: 1 }[e.key];
+  if (e.key === 'Home') { e.preventDefault(); return turnTo(0); }
+  if (!dir) return;
+  e.preventDefault();
+  const step = dir * (e.shiftKey ? 15 : 1), whole = dir > 0 ? Math.floor(state.angle + 1e-6) : Math.ceil(state.angle - 1e-6), next = whole + step;
+  // stop on an eigenvector line instead of stepping over it
+  const stops = lineAngles().map(a => apart(state.angle, a) * dir).filter(t => t > 1e-6 && t < Math.abs(next - state.angle));
+  turnTo(stops.length ? state.angle + dir * Math.min(...stops) : next);
+});
+$('centre').addEventListener('keydown', e => {
+  const d = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (!d) return;
+  e.preventDefault(); state.point = state.point.map((t, i) => Math.round((t + d[i] * (e.shiftKey ? 1 : 0.1)) * 10) / 10); refresh();
+});
+$('plot').addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || $('where').hidden) return; const r = canvas.getBoundingClientRect(); state.hover = fromPx(e.clientX - r.left, e.clientY - r.top); setText('where', whereText()); });
+$('plot').addEventListener('pointerleave', () => { state.hover = null; setText('where', whereText()); });
+
+/* ──── Zoom ──── */
+function zoom(range) { stopGlide(); state.range = Math.max(1, Math.min(20, range)); refresh(); }
+$('in').addEventListener('click', () => zoom(state.range / 1.25));
+$('out').addEventListener('click', () => zoom(state.range * 1.25));
+$('fit').addEventListener('click', () => { stopGlide(); zoom(fitted()); });
+/* The wheel zooms beside the text. Where the graph sits inside the scrolling page, only a pinch or Ctrl + wheel does. */
+$('plot').addEventListener('wheel', e => { if (!e.ctrlKey && innerWidth < 900) return; e.preventDefault(); zoom(state.range * Math.exp(e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))); }, { passive: false });
+
+/* ──── Start ──── */
+function mathLoaded(result) { mathState = result; if (state.errors.some(Boolean)) changed(varies()); }
+readAll(); refresh();
+new ResizeObserver(draw).observe($('plot'));
+document.fonts?.ready.then(() => { stillKey = ''; draw(); });
 </script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.0/math.min.js" onload="mathLoaded('ready')" onerror="mathLoaded('offline')"></script>
 </body>
 </html>
