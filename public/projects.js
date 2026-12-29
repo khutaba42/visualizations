@@ -71,7 +71,7 @@ const PROJECTS = [
   {
     id: "matrix-transform",
     title: "2×2 Matrix Transform",
-    lesson: "Most arrows turn when a matrix acts on them. Eigenvectors only stretch.",
+    lesson: "Most arrows turn when a matrix acts on them. Eigenvectors stay on their line.",
     category: "math",
     emoji: "📐",
     folder: "matrix-transform"
