@@ -132,7 +132,7 @@ const DEMOS = {
   'physics/wave-packet'() {
     const ink = '#1B1C1D', cx = 478, u = 118, A = 19;
     return page('#fff', SANS, text(36, 48, 'Spread Δk', 30, '#444746') + text(924, 48, 'Packet width Δx', 30, '#444746', end) + [1, 2, 4].map((dk, i) => {
-      const y = 126 + i * 156, z = TAU / (3 * dk), env = x => 2 * cos(dk * x) + 1, X = x => cx + u * x, wave = (a, b, n) => R(a, b, n).map(x => [X(x), y - A * env(x) * sin(15 * x)]);
+      const y = 126 + i * 156, z = TAU / (3 * dk), env = x => 2 * cos(dk * x) + 1, X = x => cx + u * x, wave = (a, b, n) => R(a, b, n).map(x => [X(x), y - A * env(x) * cos(15 * x)]);
       return `<rect x="${f(X(-z))}" y="${y - 64}" width="${f(2 * z * u)}" height="128" fill="#D3E3FD" opacity=".6"/>` + path(wave(-2.35, 2.35, 1500), '#B9C6DD', 2.6) + path(wave(-z, z, 900), '#1558D6', 3.6)
         + [1, -1].map(k => dash(R(-z, z, 200).map(x => [X(x), y - k * A * env(x)]), '#C0151D', 3)).join('')
         + bracket(X(-z), X(z), y + 76, ink, 4, 9) + text(36, y + 18, dk, 54, ink) + text(924, y + 18, (4 * PI / (3 * dk)).toFixed(2), 54, ink, end);
