@@ -1,551 +1,765 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Complex Curve Visualization</title>
+<title>Complex Curve in 3D</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Noto+Serif+Hebrew:wght@400;600&family=Noto+Sans+Hebrew:wght@400;500&family=Noto+Naskh+Arabic:wght@400;600&family=Noto+Sans+Arabic:wght@400;500&display=swap">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500&family=Source+Serif+4:ital,wght@0,300;0,400;1,300&display=swap');
-
+  :root {
+    color-scheme: dark;
+    --page: #0a0a0f; --soft: #191a24; --softer: #242634; --line: #3a3d50; --ink: #ececf3; --dim: #a9acbe;
+    --curve: #ff6b8a; --re: #ffb464; --im: #64ffa0; --plane: #8aa4ff;
+    --mono: 'JetBrains Mono', 'Noto Sans Hebrew', 'Noto Sans Arabic', monospace;
+    --serif: 'Source Serif 4', 'Noto Serif Hebrew', 'Noto Naskh Arabic', Georgia, serif;
+  }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-
   body {
-    background: #0a0a0f;
-    color: #c8c8d0;
-    font-family: 'JetBrains Mono', monospace;
-    overflow: hidden;
-    height: 100vh;
+    display: grid; grid-template: auto auto auto 1fr / 388px minmax(0, 1fr); column-gap: 28px; min-height: 100vh; padding: 0 24px;
+    background: var(--page); color: var(--ink); font: 14px/1.5 var(--mono);
   }
+  button, input, select { font: inherit; color: inherit; }
+  button, select { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  sup { font-size: max(12px, 0.72em); line-height: 0; vertical-align: 0.42em; }
+  .m { direction: ltr; unicode-bidi: isolate; white-space: nowrap; }
+  .re { color: var(--re); } .im { color: var(--im); }
 
-  #canvas-container {
-    width: 100vw;
-    height: 100vh;
-    position: relative;
-  }
+  /* ── The lesson ── */
+  nav { display: flex; justify-content: space-between; align-items: center; padding-top: 16px; }
+  nav a { color: var(--dim); font-size: 13px; text-decoration: none; }
+  nav a:hover { color: var(--ink); }
+  nav select { padding: 5px 6px; background: var(--soft); border: 0; border-radius: 6px; font-size: 13px; }
+  h1 { font: 600 30px/1.15 var(--serif); margin-top: 14px; }
+  .lead { font: 17px/1.45 var(--serif); color: var(--dim); margin-top: 6px; text-wrap: pretty; }
+  .try { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+  .try span { flex-basis: 100%; font-size: 13px; color: var(--dim); }
+  .try button { --c: var(--curve); padding: 8px 11px; border: 0; border-radius: 6px; background: var(--soft); font-size: 13px; font-weight: 500; }
+  .try [data-step="above"] { --c: var(--re); } .try [data-step="side"] { --c: var(--im); } .try [data-step="end"] { --c: var(--plane); }
+  .try button:hover { background: var(--softer); }
+  .try button[aria-pressed="true"] { background: var(--c); color: #0a0a0f; }
+  .note { font: 19px/1.45 var(--serif); margin: 16px 0 14px; min-height: 9.6em; text-wrap: pretty; }
+  .note b { display: block; font-weight: 600; }
+  .note .m { font: 0.86em var(--mono); }
 
-  canvas { display: block; }
-
-  .controls {
-    position: absolute;
-    top: 20px;
-    left: 20px;
-    background: rgba(10,10,18,0.88);
-    backdrop-filter: blur(12px);
-    border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 12px;
-    padding: 20px 24px;
-    min-width: 300px;
-    z-index: 10;
-  }
-
-  .controls h1 {
-    font-family: 'Source Serif 4', serif;
-    font-weight: 300;
-    font-size: 18px;
-    color: #e8e8f0;
-    margin-bottom: 4px;
-    letter-spacing: 0.5px;
-  }
-
-  .controls .subtitle {
-    font-size: 11px;
-    color: #666;
-    margin-bottom: 16px;
-    font-weight: 300;
-  }
-
-  .field {
-    margin-bottom: 12px;
-  }
-
-  .field label {
-    display: block;
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 1.5px;
-    color: #888;
-    margin-bottom: 6px;
-  }
-
+  /* ── Which curve ── */
+  .setup { border-top: 1px solid var(--line); padding: 14px 0 24px; }
+  .field { display: block; font-size: 13px; color: var(--dim); }
   .field select, .field input {
-    width: 100%;
-    background: rgba(255,255,255,0.04);
-    border: 1px solid rgba(255,255,255,0.08);
-    color: #ddd;
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 13px;
-    padding: 8px 10px;
-    border-radius: 6px;
-    outline: none;
-    transition: border-color 0.2s;
+    display: block; width: 100%; margin-top: 4px; padding: 8px 10px; background: var(--soft); border: 1px solid transparent; border-radius: 6px;
+    color: var(--ink); font-size: 14px;
   }
+  .field input { direction: ltr; text-align: start; }
+  .field input[aria-invalid="true"] { border-color: var(--curve); }
+  .formula { direction: ltr; margin-top: 10px; line-height: 1.7; }
+  .formula > span { display: block; }
+  [dir="rtl"] .formula, [dir="rtl"] .field input { text-align: right; }
+  .pair { display: flex; gap: 10px; margin-top: 10px; }
+  .pair .field { flex: 1; }
+  .tip { font-size: 12px; color: var(--dim); margin-top: 6px; }
+  #error { color: var(--curve); font-size: 13px; margin-top: 8px; }
+  #error:empty { display: none; }
+  details { margin-top: 16px; }
+  summary { cursor: pointer; font-weight: 500; }
+  details p { font: 16px/1.5 var(--serif); margin-top: 8px; }
+  details .m { font: 0.86em var(--mono); }
+  details li { display: flex; align-items: center; gap: 10px; font-size: 13px; margin-top: 6px; }
+  details li i { width: 20px; height: 4px; border-radius: 2px; flex: none; }
+  details li .ends { height: 9px; border-radius: 0; background: radial-gradient(circle at 4.5px 50%, transparent 2.5px, var(--curve) 3px 4.5px, transparent 5px), radial-gradient(circle at 15.5px 50%, var(--curve) 4.5px, transparent 5px); }
 
-  .field select:focus, .field input:focus {
-    border-color: rgba(120,140,255,0.4);
-  }
+  /* ── The picture ── */
+  .stage { grid-column: 2; grid-row: 1 / 5; position: sticky; top: 0; height: 100vh; min-height: 520px; display: flex; flex-direction: column; padding: 12px 0; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; min-height: 36px; }
+  #value { direction: ltr; font-size: 19px; font-weight: 500; white-space: nowrap; }
+  .tools { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--dim); }
+  .tools span { margin-inline-end: 8px; }
+  .tools button { min-width: 32px; height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--soft); color: var(--ink); }
+  .tools button:hover, #play:hover { background: var(--softer); }
+  .tools button:disabled { opacity: 0.4; cursor: default; }
+  .view { position: relative; flex: 1; min-height: 0; margin: 6px 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 6px; cursor: grab; touch-action: pan-y; }
+  canvas:active { cursor: grabbing; }
+  .time { display: flex; align-items: flex-start; gap: 16px; }
+  #play { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 104px; height: 40px; padding: 0 14px; border: 0; border-radius: 6px; background: var(--soft); font-weight: 500; }
+  #play svg { width: 12px; height: 12px; fill: var(--curve); flex: none; }
+  .track { flex: 1; min-width: 0; direction: ltr; }
+  input[type="range"] { display: block; width: 100%; height: 28px; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; }
+  input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--curve) var(--p), var(--line) 0); }
+  input[type="range"]::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--curve) var(--p), var(--line) 0); }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; background: var(--curve); border: 2px solid var(--ink); }
+  input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; background: var(--curve); border: 2px solid var(--ink); }
+  #ticks { position: relative; height: 18px; font-size: 12px; color: var(--dim); }
+  #ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
 
-  .field select option {
-    background: #16161e;
-  }
-
-  .legend {
-    position: absolute;
-    bottom: 20px;
-    left: 20px;
-    background: rgba(10,10,18,0.85);
-    backdrop-filter: blur(12px);
-    border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 10px;
-    padding: 14px 18px;
-    font-size: 11px;
-    z-index: 10;
-  }
-
-  .legend-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 5px;
-  }
-  .legend-item:last-child { margin-bottom: 0; }
-
-  .legend-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    flex-shrink: 0;
-  }
-
-  .info {
-    position: absolute;
-    bottom: 20px;
-    right: 20px;
-    background: rgba(10,10,18,0.85);
-    backdrop-filter: blur(12px);
-    border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 10px;
-    padding: 14px 18px;
-    font-size: 11px;
-    color: #777;
-    z-index: 10;
-    max-width: 220px;
-    line-height: 1.5;
-  }
-
-  .formula-display {
-    font-family: 'Source Serif 4', serif;
-    font-style: italic;
-    font-size: 15px;
-    color: #b0b0d0;
-    padding: 8px 0 4px;
-    text-align: center;
-    border-top: 1px solid rgba(255,255,255,0.05);
-    margin-top: 8px;
+  @media (min-width: 901px) and (max-width: 1100px) { body { grid-template-columns: 352px minmax(0, 1fr); column-gap: 24px; } }
+  @media (max-width: 900px) {
+    body { display: block; padding: 0 16px; }
+    .stage { position: static; height: min(600px, 118vw + 44px); min-height: 0; padding: 14px 0 6px; }
+    .note { min-height: 0; margin-bottom: 20px; }
+    .tools { width: 100%; }
+    .tools span { margin-inline-end: auto; }
+    #play { min-width: 0; }
   }
 </style>
-<script>
-const i18n = {
-  en: {
-    subtitle: "Complex-valued function of a real variable",
-    curveLabel: "Curve γ(t)",
-    legend3d: "3D curve (t, Re, Im)",
-    legendShadowC: "Shadow on ℂ-plane (Re, Im)",
-    legendShadowRe: "Shadow on (t, Re)",
-    legendShadowIm: "Shadow on (t, Im)",
-    infoLine1: "Drag to rotate · Scroll to zoom",
-    infoLine2: 'The <em>t</em>-axis goes "into" the screen; Re and Im form the other two axes.'
-  },
-  he: {
-    subtitle: "פונקציה מרוכבת של משתנה ממשי",
-    curveLabel: "עקומה γ(t)",
-    legend3d: "עקומה תלת-ממדית (t, Re, Im)",
-    legendShadowC: "הטלה על מישור ℂ (Re, Im)",
-    legendShadowRe: "הטלה על (t, Re)",
-    legendShadowIm: "הטלה על (t, Im)",
-    infoLine1: "גרור לסיבוב · גלול לזום",
-    infoLine2: 'ציר <em>t</em> נכנס "לתוך" המסך; Re ו-Im יוצרים את שני הצירים האחרים.'
-  },
-  ar: {
-    subtitle: "دالة مركّبة لمتغير حقيقي",
-    curveLabel: "المنحنى γ(t)",
-    legend3d: "منحنى ثلاثي الأبعاد (t, Re, Im)",
-    legendShadowC: "ظل على مستوى ℂ (Re, Im)",
-    legendShadowRe: "ظل على (t, Re)",
-    legendShadowIm: "ظل على (t, Im)",
-    infoLine1: "اسحب للتدوير · مرر للتكبير",
-    infoLine2: 'محور <em>t</em> يدخل "في" الشاشة؛ Re وIm يشكلان المحورين الآخرين.'
-  }
-};
-let currentLang = 'en';
-function t(key) { return i18n[currentLang][key]; }
-</script>
 </head>
 <body>
 
-<div id="canvas-container"></div>
+<header>
+  <nav>
+    <a href="../../../index.html" id="back"></a>
+    <select id="lang" aria-label="Language" autocomplete="off"><option value="en">English</option><option value="he">עברית</option><option value="ar">العربية</option></select>
+  </nav>
+  <h1 data-t="title"></h1>
+  <p class="lead" data-t="lead"></p>
+</header>
 
-<div class="controls">
-  <h1>γ : [a, b] → ℂ</h1>
-  <div class="subtitle" id="i18n-subtitle">Complex-valued function of a real variable</div>
+<div class="try" role="group">
+  <span data-t="tryThis"></span>
+  <button type="button" data-step="both" data-t="stepBoth"></button>
+  <button type="button" data-step="above" data-t="stepAbove"></button>
+  <button type="button" data-step="side" data-t="stepSide"></button>
+  <button type="button" data-step="end" data-t="stepEnd"></button>
+  <button type="button" data-step="shrink" data-t="stepShrink"></button>
+</div>
 
-  <div class="field">
-    <label id="i18n-curve-label">Curve γ(t)</label>
-    <select id="curve-select">
-      <option value="helix">e^(it) — unit circle</option>
-      <option value="spiral">e^(−t/4) · e^(3it) — decaying spiral</option>
-      <option value="lissajous">cos(2t) + i·sin(3t) — Lissajous</option>
-      <option value="cardioid">(1−cos t)·e^(it) — cardioid</option>
-      <option value="line">(1−t)·z₀ + t·z₁ — line segment</option>
-      <option value="custom">Custom</option>
+<main class="stage">
+  <div class="bar">
+    <div id="value"></div>
+    <div class="tools">
+      <span id="hint"></span>
+      <button type="button" id="out">−</button>
+      <button type="button" id="in">+</button>
+      <button type="button" id="reset" data-t="reset"></button>
+    </div>
+  </div>
+  <div class="view"><canvas id="plot" tabindex="0" role="img"></canvas></div>
+  <div class="time">
+    <button type="button" id="play"></button>
+    <div class="track">
+      <input type="range" id="t" autocomplete="off">
+      <div id="ticks" aria-hidden="true"></div>
+    </div>
+  </div>
+</main>
+
+<p class="note" id="note" aria-live="polite"></p>
+
+<section class="setup">
+  <label class="field"><span data-t="curveLabel"></span>
+    <select id="curve" autocomplete="off">
+      <option value="helix"></option><option value="spiral"></option><option value="lissajous"></option>
+      <option value="cardioid"></option><option value="line"></option><option value="custom"></option>
     </select>
-  </div>
-
-  <div class="field" id="custom-field" style="display:none;">
-    <label>Re(γ(t)), Im(γ(t))</label>
-    <input id="custom-re" type="text" placeholder="cos(2*t)" value="cos(2*t)">
-    <input id="custom-im" type="text" placeholder="sin(3*t)" value="sin(3*t)" style="margin-top:4px;">
-  </div>
-
-  <div class="field" style="display:flex; gap:8px;">
-    <div style="flex:1">
-      <label>a</label>
-      <input id="param-a" type="number" value="0" step="0.1">
+  </label>
+  <div class="formula" id="formula"></div>
+  <div id="custom" hidden>
+    <div class="pair">
+      <label class="field"><span class="m re">Re γ(t)</span><input type="text" id="re" value="cos(2*t)" spellcheck="false" autocapitalize="off" autocomplete="off"></label>
+      <label class="field"><span class="m im">Im γ(t)</span><input type="text" id="im" value="sin(3*t)" spellcheck="false" autocapitalize="off" autocomplete="off"></label>
     </div>
-    <div style="flex:1">
-      <label>b</label>
-      <input id="param-b" type="number" value="6.2832" step="0.1">
-    </div>
+    <p class="tip" data-t="syntax"></p>
   </div>
+  <div class="pair">
+    <label class="field"><span data-t="from"></span><input type="text" id="a" spellcheck="false" autocapitalize="off" autocomplete="off"></label>
+    <label class="field"><span data-t="to"></span><input type="text" id="b" spellcheck="false" autocapitalize="off" autocomplete="off"></label>
+  </div>
+  <p id="error" role="alert"></p>
+  <details>
+    <summary data-t="more"></summary>
+    <ul>
+      <li><i style="background:var(--curve)"></i><span data-t="legend3d"></span></li>
+      <li><i style="background:var(--re)"></i><span data-t="legendRe"></span></li>
+      <li><i style="background:var(--im)"></i><span data-t="legendIm"></span></li>
+      <li><i style="background:var(--plane)"></i><span data-t="legendC"></span></li>
+      <li><i style="background:var(--ink)"></i><span data-t="legendArrow"></span></li>
+      <li><i class="ends"></i><span data-t="legendEnds"></span></li>
+    </ul>
+    <p data-t="mathsDomain"></p>
+    <p data-t="mathsEuler"></p>
+    <p data-t="mathsView"></p>
+    <p data-t="keys"></p>
+  </details>
+</section>
 
-  <div class="formula-display" id="formula"></div>
-</div>
-
-<div class="legend">
-  <div class="legend-item"><div class="legend-dot" style="background:#ff6b8a;"></div><span id="i18n-legend-3d">3D curve (t, Re, Im)</span></div>
-  <div class="legend-item"><div class="legend-dot" style="background:rgba(100,140,255,0.5);"></div><span id="i18n-legend-c">Shadow on ℂ-plane (Re, Im)</span></div>
-  <div class="legend-item"><div class="legend-dot" style="background:rgba(255,180,100,0.4);"></div><span id="i18n-legend-re">Shadow on (t, Re)</span></div>
-  <div class="legend-item"><div class="legend-dot" style="background:rgba(100,255,160,0.4);"></div><span id="i18n-legend-im">Shadow on (t, Im)</span></div>
-</div>
-
-<div class="info" id="i18n-info">
-  Drag to rotate · Scroll to zoom<br>
-  The <em>t</em>-axis goes "into" the screen; Re and Im form the other two axes.
-</div>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-// ── Scene setup ──
-const container = document.getElementById('canvas-container');
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
-camera.position.set(4, 3, 5);
-camera.lookAt(0, 0, 0);
-
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setClearColor(0x0a0a0f);
-container.appendChild(renderer.domElement);
-
-// ── Orbit controls (manual) ──
-let isDragging = false;
-let prevMouse = { x: 0, y: 0 };
-let spherical = { theta: 0.8, phi: 1.0, r: 7 };
-
-function updateCamera() {
-  camera.position.x = spherical.r * Math.sin(spherical.phi) * Math.cos(spherical.theta);
-  camera.position.y = spherical.r * Math.cos(spherical.phi);
-  camera.position.z = spherical.r * Math.sin(spherical.phi) * Math.sin(spherical.theta);
-  camera.lookAt(0, 0, 0);
-}
-updateCamera();
-
-renderer.domElement.addEventListener('pointerdown', e => { isDragging = true; prevMouse = { x: e.clientX, y: e.clientY }; });
-window.addEventListener('pointerup', () => isDragging = false);
-renderer.domElement.addEventListener('pointermove', e => {
-  if (!isDragging) return;
-  const dx = e.clientX - prevMouse.x;
-  const dy = e.clientY - prevMouse.y;
-  spherical.theta -= dx * 0.005;
-  spherical.phi = Math.max(0.1, Math.min(Math.PI - 0.1, spherical.phi - dy * 0.005));
-  prevMouse = { x: e.clientX, y: e.clientY };
-  updateCamera();
-});
-renderer.domElement.addEventListener('wheel', e => {
-  spherical.r = Math.max(2, Math.min(20, spherical.r + e.deltaY * 0.005));
-  updateCamera();
-});
-
-// ── Axes ──
-const axisLen = 3;
-function makeAxis(dir, color) {
-  const mat = new THREE.LineBasicMaterial({ color });
-  const geo = new THREE.BufferGeometry().setFromPoints([
-    new THREE.Vector3(0,0,0),
-    new THREE.Vector3(dir[0]*axisLen, dir[1]*axisLen, dir[2]*axisLen)
-  ]);
-  scene.add(new THREE.Line(geo, mat));
-
-  // negative side, dimmer
-  const geo2 = new THREE.BufferGeometry().setFromPoints([
-    new THREE.Vector3(0,0,0),
-    new THREE.Vector3(-dir[0]*axisLen*0.3, -dir[1]*axisLen*0.3, -dir[2]*axisLen*0.3)
-  ]);
-  const mat2 = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.2 });
-  scene.add(new THREE.Line(geo2, mat2));
-}
-
-// t → Z axis, Re → X axis, Im → Y axis
-makeAxis([0,0,1], 0x888888); // t
-makeAxis([1,0,0], 0x6488ff); // Re
-makeAxis([0,1,0], 0x64ffaa); // Im
-
-// Axis labels using sprites
-function makeLabel(text, pos, color) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 128; canvas.height = 64;
-  const ctx = canvas.getContext('2d');
-  ctx.font = 'italic 36px serif';
-  ctx.fillStyle = color;
-  ctx.textAlign = 'center';
-  ctx.fillText(text, 64, 44);
-  const tex = new THREE.CanvasTexture(canvas);
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
-  const sprite = new THREE.Sprite(mat);
-  sprite.position.set(...pos);
-  sprite.scale.set(0.8, 0.4, 1);
-  scene.add(sprite);
-}
-
-makeLabel('t', [0, -0.2, axisLen + 0.3], '#aaa');
-makeLabel('Re', [axisLen + 0.3, -0.2, 0], '#6488ff');
-makeLabel('Im', [-0.2, axisLen + 0.3, 0], '#64ffaa');
-
-// ── Grid on the complex plane (Re-Im at t=0) ──
-const gridHelper = new THREE.GridHelper(6, 12, 0x1a1a2e, 0x1a1a2e);
-gridHelper.rotation.x = Math.PI / 2;
-// Grid is on XZ by default; we rotate it to XY
-gridHelper.rotation.x = 0; // XZ plane
-gridHelper.rotation.z = 0;
-// Actually we want grid on XY plane (Re, Im)
-// GridHelper is on XZ, we need to rotate to XY
-gridHelper.rotation.x = Math.PI / 2;
-scene.add(gridHelper);
-
-// ── Curve definitions ──
-const curves = {
-  helix: (t) => [Math.cos(t), Math.sin(t)],
-  spiral: (t) => [Math.exp(-t/4)*Math.cos(3*t), Math.exp(-t/4)*Math.sin(3*t)],
-  lissajous: (t) => [Math.cos(2*t), Math.sin(3*t)],
-  cardioid: (t) => [(1-Math.cos(t))*Math.cos(t), (1-Math.cos(t))*Math.sin(t)],
-  line: (t) => {
-    const a_ = parseFloat(document.getElementById('param-a').value) || 0;
-    const b_ = parseFloat(document.getElementById('param-b').value) || 1;
-    const s = (t - a_) / (b_ - a_);
-    return [-1 + s*3, 0.5 + s*1.5];
-  }
+/* ──── Words. $…$ is maths: it stays left to right, and ^{…} is raised. ──── */
+const WORDS = {
+  en: {
+    title: 'Complex curve in 3D', back: 'All visualizations',
+    lead: 'For each t, the complex number $γ(t)$ has two parts, Re and Im. Together with t, they draw one curve in 3D.',
+    tryThis: 'Try this', stepBoth: 'Two shadows', stepAbove: 'From above', stepSide: 'From the side', stepEnd: 'From the end', stepShrink: 'Shrinking circle',
+    play: 'Play', pause: 'Pause', reset: 'Reset view', zoomIn: 'Zoom in', zoomOut: 'Zoom out',
+    hint: 'Drag to turn, scroll to zoom', hintTouch: 'Drag sideways to turn', time: 'Position t along the curve',
+    picture: 'The curve in 3D with its shadows. Arrow keys turn it, plus and minus zoom.',
+    curveLabel: 'Curve γ(t)', from: 'From t = a', to: 'to t = b', undefinedHere: 'no value here',
+    names: { helix: 'unit circle', spiral: 'decaying spiral', lissajous: 'Lissajous', cardioid: 'cardioid', line: 'line segment', custom: 'Custom' },
+    syntax: 'You can use sin, cos, tan, exp, log, sqrt, abs, pi, 2t and t^2.',
+    errorRead: 'This cannot be read:', errorOrder: 'b must be larger than a.', errorEmpty: 'This function has no values between a and b.',
+    more: 'Colours, keys and the maths',
+    legend3d: '3D curve (t, Re, Im)', legendRe: 'Shadow on (t, Re)', legendIm: 'Shadow on (t, Im)', legendC: 'Shadow on ℂ-plane (Re, Im)', legendArrow: 'Distance from the t axis', legendEnds: 'Start (t = a) and end (t = b)',
+    mathsDomain: '$γ : [a, b] → ℂ$ is a complex-valued function of a real variable t.',
+    mathsEuler: 'Euler’s formula is $e^{it} = cos t + i sin t$. The distance of $e^{it}$ from the t axis is $√(cos²t + sin²t) = 1$, so the point stays on a circle while t moves forward.',
+    mathsView: 'The picture has no perspective: far things are not drawn smaller. That is why the curve can line up exactly with its shadow.',
+    keys: 'Click the picture, then use the arrow keys to turn it, + and − to zoom, and Home to reset. Close to a straight view, it snaps into place.',
+    shortHead: 'One curve, two shadows.', // less than one full turn
+    behind: 'You are looking from the far side, so the picture is mirrored.',
+    notes: {
+      helix: ['One curve, two waves.', 'The point $e^{it}$ moves around a circle while t moves forward. Its orange shadow is $cos t$, and its green shadow is $sin t$. What is left if you look from straight above?'],
+      helixIm: ['Only $cos t$ is left.', 'You are looking along the Im axis, so you cannot see Im at all. The curve lies exactly on its orange shadow. What is left from the side?'],
+      helixRe: ['Only $sin t$ is left.', 'The curve did not change, only your view of it. $sin t$ is the same wave as $cos t$, a quarter turn ($π/2$) later. What is left from the end?'],
+      helixT: ['A circle, and no waves.', 'You are looking along the t axis, so every turn lands on the same circle of radius 1. Now t is the angle: across is $cos t$ and up is $sin t$. This is Euler’s formula: $e^{it} = cos t + i sin t$.'],
+      helixArc: ['Part of a circle, and no waves.', 'You are looking along the t axis, and the curve lies on a circle of radius 1. Now t is the angle: across is $cos t$ and up is $sin t$. This is Euler’s formula: $e^{it} = cos t + i sin t$.'],
+      spiral: ['A shrinking circle gives two shrinking waves.', 'As t grows, $e^{−t/4}$ pulls the point towards the centre, so both shadows get smaller together. A vibration that dies away looks like this. Now look at it from the end.'],
+      lissajous: ['Two waves with different speeds.', 'The orange shadow $cos 2t$ makes two swings while the green shadow $sin 3t$ makes three. From the end, they draw a Lissajous figure.'],
+      cardioid: ['The distance changes too.', 'The point goes around while its distance from the t axis, $1 − cos t$, grows and shrinks between 0 and 2. So the shadows are not simple waves. From the end, the path is a cardioid, a heart shape.'],
+      line: ['No turning, so no waves.', 'Re and Im both change at a steady rate. The curve is a straight line, and so are its shadows.'],
+      custom: ['Your own curve.', 'The orange shadow is the graph of the real part you typed, and the green shadow is the graph of the imaginary part. The curve holds both.'],
+      anyIm: ['Only the real part is left.', 'You are looking along the Im axis, so you cannot see Im at all. The curve lies exactly on its orange shadow, the graph of Re.'],
+      anyRe: ['Only the imaginary part is left.', 'You are looking along the Re axis, so you cannot see Re at all. The curve lies exactly on its green shadow, the graph of Im.'],
+      anyT: ['Only the path is left.', 'You are looking along the t axis, so t is hidden. You can see where the point goes in the complex plane, but not when. Press Play to see that.'],
+    },
+  },
+  he: {
+    title: 'עקומה מרוכבת בתלת־ממד', back: 'כל ההדמיות',
+    lead: 'לכל t יש למספר המרוכב $γ(t)$ שני חלקים, Re ו־Im. יחד עם t הם מציירים עקומה אחת בתלת־ממד.',
+    tryThis: 'נסו', stepBoth: 'שתי הטלות', stepAbove: 'מלמעלה', stepSide: 'מהצד', stepEnd: 'מהקצה', stepShrink: 'מעגל מתכווץ',
+    play: 'הפעלה', pause: 'עצירה', reset: 'איפוס המבט', zoomIn: 'הגדלה', zoomOut: 'הקטנה',
+    hint: 'גררו לסיבוב, גללו לזום', hintTouch: 'גררו הצידה לסיבוב', time: 'המיקום t לאורך העקומה',
+    picture: 'העקומה בתלת־ממד עם ההטלות שלה. מקשי החיצים מסובבים, פלוס ומינוס משנים את הזום.',
+    curveLabel: 'עקומה γ(t)', from: 'מ־\u2066t = a\u2069', to: 'עד \u2066t = b\u2069', undefinedHere: 'אין כאן ערך',
+    names: { helix: 'מעגל היחידה', spiral: 'ספירלה דועכת', lissajous: 'ליסז׳ו', cardioid: 'קרדיואידה', line: 'קטע ישר', custom: 'מותאם אישית' },
+    syntax: 'אפשר להשתמש ב־\u2066sin, cos, tan, exp, log, sqrt, abs, pi, 2t, t^2\u2069.',
+    errorRead: 'אי אפשר לקרוא את זה:', errorOrder: '\u2066b\u2069 חייב להיות גדול מ־\u2066a\u2069.', errorEmpty: 'לפונקציה אין ערכים בין a ל־b.',
+    more: 'צבעים, מקשים והמתמטיקה',
+    legend3d: 'עקומה תלת־ממדית \u2066(t, Re, Im)\u2069', legendRe: 'הטלה על \u2066(t, Re)\u2069', legendIm: 'הטלה על \u2066(t, Im)\u2069', legendC: 'הטלה על מישור ℂ \u2066(Re, Im)\u2069', legendArrow: 'המרחק מציר t', legendEnds: 'התחלה (\u2066t = a\u2069) וסוף (\u2066t = b\u2069)',
+    mathsDomain: '$γ : [a, b] → ℂ$ היא פונקציה מרוכבת של משתנה ממשי t.',
+    mathsEuler: 'נוסחת אוילר היא $e^{it} = cos t + i sin t$. המרחק מציר t הוא $√(cos²t + sin²t) = 1$, ולכן הנקודה נשארת על מעגל בזמן ש־t מתקדם.',
+    mathsView: 'בתמונה אין פרספקטיבה: דברים רחוקים לא מצוירים קטנים יותר. לכן העקומה יכולה להתלכד בדיוק עם ההטלה שלה.',
+    keys: 'לחצו על התמונה, ואז סובבו אותה במקשי החיצים, שנו את הזום עם + ו־− ואפסו עם Home. קרוב למבט ישר היא ננעלת במקום.',
+    shortHead: 'עקומה אחת, שתי הטלות.',
+    behind: 'אתם מסתכלים מהצד השני, ולכן התמונה הפוכה כמו במראה.',
+    notes: {
+      helix: ['עקומה אחת, שני גלים.', 'הנקודה $e^{it}$ נעה על מעגל בזמן ש־t מתקדם. ההטלה הכתומה שלה היא $cos t$, וההטלה הירוקה היא $sin t$. מה יישאר אם תסתכלו ישר מלמעלה?'],
+      helixIm: ['נשאר רק $cos t$.', 'אתם מסתכלים לאורך ציר Im, ולכן לא רואים את Im בכלל. העקומה מתלכדת בדיוק עם ההטלה הכתומה שלה. מה יישאר במבט מהצד?'],
+      helixRe: ['נשאר רק $sin t$.', 'העקומה לא השתנתה, רק כיוון המבט שלכם. $sin t$ הוא אותו גל כמו $cos t$, רבע סיבוב ($π/2$) מאוחר יותר. מה יישאר במבט מהקצה?'],
+      helixT: ['מעגל, בלי גלים.', 'אתם מסתכלים לאורך ציר t, ולכן כל הסיבובים נופלים על אותו מעגל ברדיוס 1. עכשיו t הוא הזווית: לרוחב רואים את $cos t$ ולגובה את $sin t$. זוהי נוסחת אוילר: $e^{it} = cos t + i sin t$.'],
+      helixArc: ['חלק ממעגל, בלי גלים.', 'אתם מסתכלים לאורך ציר t, והעקומה נמצאת על מעגל ברדיוס 1. עכשיו t הוא הזווית: לרוחב רואים את $cos t$ ולגובה את $sin t$. זוהי נוסחת אוילר: $e^{it} = cos t + i sin t$.'],
+      spiral: ['מעגל מתכווץ נותן שני גלים מתכווצים.', 'כש־t גדל, $e^{−t/4}$ מושך את הנקודה אל המרכז, ולכן שתי ההטלות קטנות יחד. כך נראית תנודה שדועכת. עכשיו הסתכלו עליה מהקצה.'],
+      lissajous: ['שני גלים במהירויות שונות.', 'ההטלה הכתומה $cos 2t$ משלימה שתי תנודות בזמן שההטלה הירוקה $sin 3t$ משלימה שלוש. במבט מהקצה הן מציירות עקומת ליסז׳ו.'],
+      cardioid: ['גם המרחק משתנה.', 'הנקודה מסתובבת בזמן שהמרחק שלה מציר t, שהוא $1 − cos t$, גדל וקטן בין 0 ל־2. לכן ההטלות אינן גלים פשוטים. במבט מהקצה המסלול הוא קרדיואידה, צורת לב.'],
+      line: ['אין סיבוב, ולכן אין גלים.', 'גם Re וגם Im משתנים בקצב קבוע. העקומה היא קו ישר, וכך גם ההטלות שלה.'],
+      custom: ['העקומה שלכם.', 'ההטלה הכתומה היא הגרף של החלק הממשי שהקלדתם, וההטלה הירוקה היא הגרף של החלק המדומה. העקומה מכילה את שניהם.'],
+      anyIm: ['נשאר רק החלק הממשי.', 'אתם מסתכלים לאורך ציר Im, ולכן לא רואים את Im בכלל. העקומה מתלכדת בדיוק עם ההטלה הכתומה שלה, הגרף של Re.'],
+      anyRe: ['נשאר רק החלק המדומה.', 'אתם מסתכלים לאורך ציר Re, ולכן לא רואים את Re בכלל. העקומה מתלכדת בדיוק עם ההטלה הירוקה שלה, הגרף של Im.'],
+      anyT: ['נשאר רק המסלול.', 'אתם מסתכלים לאורך ציר t, ולכן t מוסתר. רואים לאן הנקודה מגיעה במישור המרוכב, אבל לא מתי. לחצו על הפעלה כדי לראות זאת.'],
+    },
+  },
+  ar: {
+    title: 'منحنى مركّب ثلاثي الأبعاد', back: 'كل العروض',
+    lead: 'لكل t يكون للعدد المركّب $γ(t)$ جزآن، Re وIm. ومع t يرسمان منحنى واحدًا ثلاثي الأبعاد.',
+    tryThis: 'جرّب', stepBoth: 'ظلّان', stepAbove: 'من الأعلى', stepSide: 'من الجانب', stepEnd: 'من الطرف', stepShrink: 'دائرة تتقلص',
+    play: 'تشغيل', pause: 'إيقاف', reset: 'إعادة ضبط العرض', zoomIn: 'تكبير', zoomOut: 'تصغير',
+    hint: 'اسحب للتدوير، مرّر للتكبير', hintTouch: 'اسحب جانبيًا للتدوير', time: 'الموضع t على المنحنى',
+    picture: 'المنحنى ثلاثي الأبعاد مع ظلاله. مفاتيح الأسهم تديره، والزائد والناقص للتكبير والتصغير.',
+    curveLabel: 'المنحنى γ(t)', from: 'من \u2066t = a\u2069', to: 'إلى \u2066t = b\u2069', undefinedHere: 'لا قيمة هنا',
+    names: { helix: 'دائرة الوحدة', spiral: 'حلزون متضائل', lissajous: 'ليساجو', cardioid: 'منحنى قلبي', line: 'قطعة مستقيمة', custom: 'مخصص' },
+    syntax: 'يمكنك استخدام \u2066sin, cos, tan, exp, log, sqrt, abs, pi, 2t, t^2\u2069.',
+    errorRead: 'لا يمكن قراءة هذا:', errorOrder: 'يجب أن يكون b أكبر من a.', errorEmpty: 'ليس لهذه الدالة قيم بين a وb.',
+    more: 'الألوان والمفاتيح والرياضيات',
+    legend3d: 'منحنى ثلاثي الأبعاد \u2066(t, Re, Im)\u2069', legendRe: 'ظل على \u2066(t, Re)\u2069', legendIm: 'ظل على \u2066(t, Im)\u2069', legendC: 'ظل على مستوى ℂ \u2066(Re, Im)\u2069', legendArrow: 'البعد عن محور t', legendEnds: 'البداية (\u2066t = a\u2069) والنهاية (\u2066t = b\u2069)',
+    mathsDomain: '$γ : [a, b] → ℂ$ دالة مركّبة لمتغير حقيقي t.',
+    mathsEuler: 'صيغة أويلر هي $e^{it} = cos t + i sin t$. البعد عن محور t هو $√(cos²t + sin²t) = 1$، فتبقى النقطة على دائرة بينما يتقدم t.',
+    mathsView: 'لا يوجد منظور في الصورة: الأشياء البعيدة لا تُرسم أصغر. لذلك يمكن أن ينطبق المنحنى تمامًا على ظله.',
+    keys: 'انقر على الصورة، ثم أدرها بمفاتيح الأسهم، وكبّر أو صغّر بـ + و−، وأعد الضبط بمفتاح Home. عند الاقتراب من نظرة مستقيمة تثبت في مكانها.',
+    shortHead: 'منحنى واحد وظلّان.',
+    behind: 'أنت تنظر من الجهة المقابلة، لذلك تبدو الصورة معكوسة كما في المرآة.',
+    notes: {
+      helix: ['منحنى واحد وموجتان.', 'تتحرك النقطة $e^{it}$ على دائرة بينما يتقدم t. ظلها البرتقالي هو $cos t$، وظلها الأخضر هو $sin t$. ماذا يبقى إذا نظرت من الأعلى مباشرة؟'],
+      helixIm: ['لم يبقَ إلا $cos t$.', 'أنت تنظر على امتداد محور Im، فلا ترى Im إطلاقًا. ينطبق المنحنى تمامًا على ظله البرتقالي. ماذا يبقى عند النظر من الجانب؟'],
+      helixRe: ['لم يبقَ إلا $sin t$.', 'لم يتغير المنحنى، بل تغيرت زاوية نظرك فقط. $sin t$ هي نفس موجة $cos t$ متأخرة ربع دورة ($π/2$). ماذا يبقى عند النظر من الطرف؟'],
+      helixT: ['دائرة بلا موجات.', 'أنت تنظر على امتداد محور t، فتقع كل الدورات على الدائرة نفسها ذات نصف القطر 1. والآن t هو الزاوية: أفقيًا ترى $cos t$ وعموديًا $sin t$. هذه صيغة أويلر: $e^{it} = cos t + i sin t$.'],
+      helixArc: ['جزء من دائرة بلا موجات.', 'أنت تنظر على امتداد محور t، ويقع المنحنى على دائرة نصف قطرها 1. والآن t هو الزاوية: أفقيًا ترى $cos t$ وعموديًا $sin t$. هذه صيغة أويلر: $e^{it} = cos t + i sin t$.'],
+      spiral: ['دائرة تتقلص تعطي موجتين تتقلصان.', 'كلما زاد t، سحب $e^{−t/4}$ النقطة نحو المركز، فيصغر الظلان معًا. هكذا يبدو اهتزاز يتلاشى. انظر إليه الآن من الطرف.'],
+      lissajous: ['موجتان بسرعتين مختلفتين.', 'يُتم الظل البرتقالي $cos 2t$ ذبذبتين بينما يُتم الظل الأخضر $sin 3t$ ثلاثًا. ومن الطرف يرسمان شكل ليساجو.'],
+      cardioid: ['البعد يتغير أيضًا.', 'تدور النقطة بينما يزيد بعدها عن محور t، وهو $1 − cos t$، وينقص بين 0 و2. لذلك ليس الظلان موجتين بسيطتين. ومن الطرف يكون المسار منحنى قلبيًا.'],
+      line: ['لا دوران، فلا موجات.', 'يتغير Re وIm بمعدل ثابت. المنحنى خط مستقيم، وكذلك ظلاله.'],
+      custom: ['منحناك الخاص.', 'الظل البرتقالي هو رسم الجزء الحقيقي الذي كتبته، والظل الأخضر هو رسم الجزء التخيلي. المنحنى يحمل الاثنين.'],
+      anyIm: ['لم يبقَ إلا الجزء الحقيقي.', 'أنت تنظر على امتداد محور Im، فلا ترى Im إطلاقًا. ينطبق المنحنى تمامًا على ظله البرتقالي، وهو رسم Re.'],
+      anyRe: ['لم يبقَ إلا الجزء التخيلي.', 'أنت تنظر على امتداد محور Re، فلا ترى Re إطلاقًا. ينطبق المنحنى تمامًا على ظله الأخضر، وهو رسم Im.'],
+      anyT: ['لم يبقَ إلا المسار.', 'أنت تنظر على امتداد محور t، فيختفي t. ترى أين تذهب النقطة في المستوى المركّب، لكن لا ترى متى. اضغط تشغيل لترى ذلك.'],
+    },
+  },
 };
 
-const formulas = {
-  helix: 'γ(t) = e^{it} = cos t + i sin t',
-  spiral: 'γ(t) = e^{−t/4} · e^{3it}',
-  lissajous: 'γ(t) = cos 2t + i sin 3t',
-  cardioid: 'γ(t) = (1−cos t) · e^{it}',
-  line: 'γ(t) = (1−s)·(−1+½i) + s·(2+2i)',
-  custom: 'γ(t) = custom'
+/* ──── Curves: Re and Im as functions of t, over a range that shows them well ──── */
+const { sin, cos, exp, PI, abs, min, max, hypot } = Math;
+const CURVES = {
+  helix: { range: ['0', '4π'], g: 'e^{it}', re: 'cos t', im: 'sin t', f: t => [cos(t), sin(t)], option: 'e^(it)', t: PI / 3 },
+  spiral: { range: ['0', '2π'], g: 'e^{−t/4} · e^{3it}', re: 'e^{−t/4} cos 3t', im: 'e^{−t/4} sin 3t', f: t => [exp(-t / 4) * cos(3 * t), exp(-t / 4) * sin(3 * t)], option: 'e^(−t/4) · e^(3it)', t: 2.4 },
+  lissajous: { range: ['0', '2π'], g: 'cos 2t + i sin 3t', re: 'cos 2t', im: 'sin 3t', f: t => [cos(2 * t), sin(3 * t)], option: 'cos(2t) + i·sin(3t)', t: 0.6 },
+  cardioid: { range: ['0', '2π'], g: '(1 − cos t) · e^{it}', re: '(1 − cos t) cos t', im: '(1 − cos t) sin t', f: t => [(1 - cos(t)) * cos(t), (1 - cos(t)) * sin(t)], option: '(1−cos t) · e^(it)', t: 2 },
+  line: { range: ['0', '1'], g: '(1 − t)·z₀ + t·z₁', where: 'z₀ = −1 + 0.5i,  z₁ = 2 + 2i', re: '3t − 1', im: '1.5t + 0.5', f: t => [3 * t - 1, 1.5 * t + 0.5], option: '(1−t)·z₀ + t·z₁', t: 0.75 },
 };
 
-let curveGroup = new THREE.Group();
-scene.add(curveGroup);
-
-function safeMath(expr, t) {
-  try {
-    const fn = new Function('t',
-      'const sin=Math.sin,cos=Math.cos,tan=Math.tan,exp=Math.exp,log=Math.log,sqrt=Math.sqrt,abs=Math.abs,PI=Math.PI,pi=Math.PI;' +
-      'return (' + expr + ');'
-    );
-    const v = fn(t);
-    return isFinite(v) ? v : 0;
-  } catch { return 0; }
+/* Reads what a visitor types (2t, t^2, sin(3*t), sin 3t, 4π, t>1 ? 0 : 1) into a function of t. Throws on anything else. */
+const FUNCS = { ln: Math.log };
+for (const n of 'asin acos atan atan2 sinh cosh tanh sin cos tan exp log log2 log10 sqrt cbrt hypot abs floor ceil round trunc sign min max pow'.split(' ')) FUNCS[n] = Math[n];
+const CONSTS = { pi: PI, e: Math.E };
+const TOKEN = new RegExp(`\\s*(?:(\\d+\\.?\\d*(?:e[+-]?\\d+)?|\\.\\d+)|(${[...Object.keys(FUNCS), 'pi', 't', 'e'].sort((a, b) => b.length - a.length).join('|')})|(&&|\\|\\||[<>=!]=|[-+*/%^()?:<>,]))`, 'y');
+function compile(text) {
+  const src = text.toLowerCase().replace(/[−–]/g, '-').replace(/[×·]/g, '*').replace(/π/g, 'pi').replace(/\*\*/g, '^').replace(/math\./g, '').trim();
+  const list = [];
+  for (TOKEN.lastIndex = 0; TOKEN.lastIndex < src.length;) { const m = TOKEN.exec(src); if (!m) throw 0; list.push(m[1] ? { n: +m[1] } : m[2] ? { w: m[2] } : { s: m[3] }); }
+  let i = 0;
+  const is = (...s) => list[i] && s.includes(list[i].s), eat = s => { if (!is(s)) throw 0; i++; };
+  const chain = (next, table) => () => { let l = next(); while (is(...Object.keys(table))) { const op = table[list[i++].s], x = l, r = next(); l = t => op(x(t), r(t)); } return l; };
+  const choose = () => { const c = or(); if (!is('?')) return c; i++; const x = choose(); eat(':'); const y = choose(); return t => c(t) ? x(t) : y(t); };
+  const sign = () => { if (is('-')) { i++; const x = sign(); return t => -x(t); } if (is('+')) { i++; return sign(); } return power(); };
+  const power = () => { const x = atom(); if (!is('^')) return x; i++; const y = sign(); return t => x(t) ** y(t); };
+  const beside = bare => list[i] && (is('(') || (list[i].w && !(bare && FUNCS[list[i].w]))); // 2t, 3(t+1): a hidden times sign
+  const product = () => {
+    let l = sign();
+    for (;;) {
+      const x = l;
+      if (is('*')) { i++; const r = sign(); l = t => x(t) * r(t); } else if (is('/')) { i++; const r = sign(); l = t => x(t) / r(t); }
+      else if (is('%')) { i++; const r = sign(); l = t => x(t) % r(t); } else if (beside()) { const r = power(); l = t => x(t) * r(t); } else return l;
+    }
+  };
+  const atom = () => {
+    const k = list[i++];
+    if (!k) throw 0;
+    if (k.n != null) return () => k.n;
+    if (k.s === '(') { const x = choose(); eat(')'); return x; }
+    if (k.w === 't') return t => t;
+    if (k.w in CONSTS) return () => CONSTS[k.w];
+    if (!k.w) throw 0;
+    const fn = FUNCS[k.w], args = [];
+    if (is('(')) { do { i++; args.push(choose()); } while (is(',')); eat(')'); } else { let x = sign(); while (beside(true)) { const l = x, r = power(); x = t => l(t) * r(t); } args.push(x); } // sin 2t
+    return t => fn(...args.map(a => a(t)));
+  };
+  const sum = chain(product, { '+': (a, b) => a + b, '-': (a, b) => a - b });
+  const compare = chain(sum, { '<': (a, b) => a < b, '>': (a, b) => a > b, '<=': (a, b) => a <= b, '>=': (a, b) => a >= b, '==': (a, b) => a === b, '!=': (a, b) => a !== b });
+  const and = chain(compare, { '&&': (a, b) => a && b }), or = chain(and, { '||': (a, b) => a || b });
+  const f = choose();
+  if (i < list.length) throw 0;
+  return t => +f(t);
 }
 
-function buildCurve() {
-  // Clear old
-  while (curveGroup.children.length) curveGroup.remove(curveGroup.children[0]);
+/* ──── State ──── */
+const $ = id => document.getElementById(id);
+const canvas = $('plot'), ctx = canvas.getContext('2d');
+const HOME = [46, 20], ABOVE = [0, 90], SIDE = [0, 0], END = [90, 0];
+const state = { curve: 'helix', a: 0, b: 4 * PI, t: PI / 3, yaw: HOME[0], pitch: HOME[1], zoom: 1, goal: null, playing: false, lang: 'en' };
+let words = WORDS.en;
+let shape; // the sampled curve: { f, re, im, N, unit, length, ticks }
 
-  const sel = document.getElementById('curve-select').value;
-  const a = parseFloat(document.getElementById('param-a').value) || 0;
-  const b = parseFloat(document.getElementById('param-b').value) || 6.2832;
-  const N = 500;
+const num = (v, p = 2) => (abs(v) < 0.5 * 10 ** -p ? 0 : v).toFixed(p).replace('-', '−');
+const escape = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+const raise = s => escape(s).replace(/\^\{(.+?)\}/g, '<sup>$1</sup>');
+const html = s => s.split('$').map((x, i) => i % 2 ? `<span class="m${/^cos \d*t$/.test(x) ? ' re' : /^sin \d*t$/.test(x) ? ' im' : ''}">${raise(x)}</span>` : escape(x)).join('');
 
-  document.getElementById('formula').textContent = formulas[sel] || '';
-
-  let fn;
-  if (sel === 'custom') {
-    const reExpr = document.getElementById('custom-re').value || '0';
-    const imExpr = document.getElementById('custom-im').value || '0';
-    fn = (t) => [safeMath(reExpr, t), safeMath(imExpr, t)];
-    document.getElementById('formula').textContent = 'γ(t) = (' + reExpr + ') + i(' + imExpr + ')';
-  } else {
-    fn = curves[sel];
-  }
-
-  const pts3d = [];
-  const ptsShadowXY = []; // complex plane shadow (Re, Im)
-  const ptsShadowXZ = []; // (t, Re)
-  const ptsShadowYZ = []; // (t, Im)
-
-  // Normalize t to fit in a reasonable visual range
-  const tScale = axisLen / Math.max(Math.abs(b - a), 0.001);
-
-  for (let i = 0; i <= N; i++) {
-    const t = a + (b - a) * i / N;
-    const [re, im] = fn(t);
-    const tz = (t - a) * tScale;
-
-    pts3d.push(new THREE.Vector3(re, im, tz));
-    ptsShadowXY.push(new THREE.Vector3(re, im, 0));
-    ptsShadowXZ.push(new THREE.Vector3(re, 0, tz));
-    ptsShadowYZ.push(new THREE.Vector3(0, im, tz));
-  }
-
-  // Main 3D curve — gradient colored
-  const mainGeo = new THREE.BufferGeometry().setFromPoints(pts3d);
-  const colors = new Float32Array(pts3d.length * 3);
-  for (let i = 0; i < pts3d.length; i++) {
-    const s = i / pts3d.length;
-    // warm gradient: pink → orange → gold
-    colors[i*3]   = 1.0;
-    colors[i*3+1] = 0.4 + s * 0.4;
-    colors[i*3+2] = 0.54 - s * 0.2;
-  }
-  mainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  const mainMat = new THREE.LineBasicMaterial({ vertexColors: true, linewidth: 2 });
-  curveGroup.add(new THREE.Line(mainGeo, mainMat));
-
-  // Shadows
-  const shadowXY = new THREE.Line(
-    new THREE.BufferGeometry().setFromPoints(ptsShadowXY),
-    new THREE.LineBasicMaterial({ color: 0x6488ff, transparent: true, opacity: 0.3 })
-  );
-  curveGroup.add(shadowXY);
-
-  const shadowXZ = new THREE.Line(
-    new THREE.BufferGeometry().setFromPoints(ptsShadowXZ),
-    new THREE.LineBasicMaterial({ color: 0xffb464, transparent: true, opacity: 0.25 })
-  );
-  curveGroup.add(shadowXZ);
-
-  const shadowYZ = new THREE.Line(
-    new THREE.BufferGeometry().setFromPoints(ptsShadowYZ),
-    new THREE.LineBasicMaterial({ color: 0x64ffa0, transparent: true, opacity: 0.25 })
-  );
-  curveGroup.add(shadowYZ);
-
-  // "Curtain" lines connecting curve to complex-plane shadow
-  for (let i = 0; i <= N; i += 10) {
-    const geo = new THREE.BufferGeometry().setFromPoints([pts3d[i], ptsShadowXY[i]]);
-    const mat = new THREE.LineBasicMaterial({ color: 0x6488ff, transparent: true, opacity: 0.07 });
-    curveGroup.add(new THREE.Line(geo, mat));
-  }
-
-  // Start / end markers
-  const dotGeo = new THREE.SphereGeometry(0.06, 16, 16);
-  const startDot = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: 0x44ff88 }));
-  startDot.position.copy(pts3d[0]);
-  curveGroup.add(startDot);
-
-  const endDot = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: 0xff4466 }));
-  endDot.position.copy(pts3d[pts3d.length - 1]);
-  curveGroup.add(endDot);
+function inPi(v) { // 4π, π/2, 3π/2 … or null
+  for (const d of [1, 2, 4]) { const n = Math.round(v / PI * d); if (abs(v / PI * d - n) < 0.002) return n === 0 ? '0' : `${n < 0 ? '−' : ''}${abs(n) === 1 ? '' : abs(n)}π${d === 1 ? '' : '/' + d}`; }
+  return null;
+}
+function ticksFor(a, b, most) {
+  const usesPi = [a, b].some(v => abs(v) > 0.1 && inPi(v)), span = b - a;
+  let steps;
+  if (usesPi) steps = [0.25, 0.5, 1, 2, 4, 5, 10, 20, 50, 100, 500, 1000].map(n => n * PI);
+  else { const p = 10 ** Math.floor(Math.log10(span / most)); steps = [1, 2, 2.5, 5, 10, 20].map(n => n * p); }
+  const step = steps.find(s => span / s <= most + 0.01) ?? span, out = [];
+  for (let n = Math.ceil(a / step - 0.01); n * step <= b + step * 0.01; n++) out.push({ t: min(b, max(a, n * step)), label: usesPi ? inPi(n * step) : String(+(n * step).toPrecision(6)).replace('-', '−') });
+  return out;
 }
 
-// ── Events ──
-document.getElementById('curve-select').addEventListener('change', function() {
-  document.getElementById('custom-field').style.display = this.value === 'custom' ? 'block' : 'none';
-  buildCurve();
+/* ──── Reading the controls ──── */
+function readCurve() {
+  const kind = state.curve, bad = {};
+  const parse = id => { try { const f = compile($(id).value); return f; } catch { bad[id] = 1; return null; } };
+  const fa = parse('a'), fb = parse('b'), a = fa?.(0), b = fb?.(0);
+  let f = CURVES[kind]?.f;
+  if (kind === 'custom') { const re = parse('re'), im = parse('im'); f = re && im && (t => [re(t), im(t)]); }
+  let error = Object.keys(bad).length ? `${words.errorRead} \u2066${$(Object.keys(bad)[0]).value.trim() || '…'}\u2069` : '';
+  if (!error && !(b > a && isFinite(b - a))) { bad.b = 1; error = words.errorOrder; }
+  const next = error ? null : sample(f, a, b);
+  if (!error && !next) { bad.re = bad.im = 1; error = words.errorEmpty; }
+  for (const id of ['a', 'b', 're', 'im']) $(id).setAttribute('aria-invalid', !!bad[id]);
+  $('error').textContent = error;
+  if (!next) return; // keep the last good curve on screen
+  if (state.a !== a || state.b !== b) { state.a = a; state.b = b; }
+  state.t = min(b, max(a, state.t));
+  shape = Object.assign(next, { re: short($('re').value), im: short($('im').value) });
+  Object.assign($('t'), { min: a, max: b, step: (b - a) / 480 });
+  chooseHome();
+}
+
+/* Samples the curve, picks one scale for Re and Im, and measures how far the point travels. */
+function sample(f, a, b) {
+  const probe = Array.from({ length: 2001 }, (_, i) => f(a + (b - a) * i / 2000).map(v => isFinite(v) ? v : NaN));
+  const sizes = probe.map(p => max(abs(p[0]), abs(p[1]))).filter(v => v === v).sort((x, y) => x - y);
+  if (!sizes.length) return null;
+  const typical = sizes[Math.floor(sizes.length * 0.9)];
+  let top = sizes[sizes.length - 1];
+  if (typical > 0 && top > 6 * typical) top = 2 * typical; // runs off to infinity somewhere, as tan t does
+  const p = 10 ** Math.floor(Math.log10(top || 1)), unit = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map(n => n * p).find(n => n >= top * 0.9999) || 1;
+  const limit = unit * WALL * 1.0001, inside = q => abs(q[0]) <= limit && abs(q[1]) <= limit;
+  let length = 0;
+  probe.forEach((q, i) => { if (i && inside(q) && inside(probe[i - 1])) length += hypot(q[0] - probe[i - 1][0], q[1] - probe[i - 1][1]) / unit; });
+  const N = Math.round(min(1600, max(400, length * 32)));
+  const points = Array.from({ length: N + 1 }, (_, i) => { const q = f(a + (b - a) * i / N); return isFinite(q[0]) && isFinite(q[1]) && inside(q) ? q : null; });
+  return { f, points, N, unit, length, inside };
+}
+
+/* ──── Drawing. World axes: T along t, then Re, then Im. No perspective. ──── */
+const COLOR = { page: '#0a0a0f', line: '#3a3d50', ink: '#ececf3', dim: '#a9acbe', curve: '#ff6b8a', re: '#ffb464', im: '#64ffa0', plane: '#8aa4ff' };
+const WALL = 1.45; // the shadows fall on walls this far from the t axis (the scale marks are at 1)
+let S = 1, L = 6, cx = 0, cy = 0, eye = [0, 0, 0], across = [1, 0, 0], up = [0, 0, 1];
+
+function aim(yaw, pitch) {
+  const [y, p] = [yaw, pitch].map(d => d * PI / 180), clean = v => abs(v) < 1e-12 ? 0 : v;
+  eye = [cos(p) * sin(y), -cos(p) * cos(y), sin(p)].map(clean);
+  across = [cos(y), sin(y), 0].map(clean);
+  up = [-sin(p) * sin(y), sin(p) * cos(y), cos(p)].map(clean);
+}
+const dot3 = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+const project = v => [cx + S * dot3(across, v), cy - S * dot3(up, v), dot3(eye, v)];
+const along = t => ((t - state.a) / (state.b - state.a) - 0.5) * L;
+
+const lengthFor = W => min(W < 560 ? 4.4 : 6.8, max(3.4, 0.54 * shape.length));
+/* Where the line of sight runs along the curve, a smooth curve seems to have a sharp point. Open at an angle that stays clear of that. */
+function chooseHome() {
+  const was = state.yaw === HOME[0] && state.pitch === HOME[1], len = lengthFor(canvas.clientWidth || 900), { points, N, unit } = shape;
+  let best = -1;
+  for (const yaw of [46, 42, 50, 38, 54, 34, 58, 30]) {
+    aim(yaw, HOME[1]);
+    let clear = 90;
+    for (let i = 0; i < N; i++) if (points[i] && points[i + 1]) { const d = [len / N, (points[i + 1][0] - points[i][0]) / unit, (points[i + 1][1] - points[i][1]) / unit]; clear = min(clear, Math.acos(min(1, abs(dot3(d, eye)) / hypot(...d))) * 180 / PI); }
+    if (clear > best + 0.01) { best = clear; HOME[0] = yaw; }
+    if (clear >= 12) break;
+  }
+  if (was && !state.goal) state.yaw = HOME[0];
+}
+/* The buttons' views share one size, so turning the curve does not rescale it. In between, the box shrinks a little where it would leave the canvas. */
+function fit(W, H) {
+  const small = W < 560;
+  L = lengthFor(W);
+  let s = Infinity;
+  const reach = v => abs(v[0]) * L + (abs(v[1]) + abs(v[2])) * 2 * WALL;
+  for (const [yaw, pitch] of [HOME, ABOVE, SIDE, END]) {
+    aim(yaw, pitch);
+    s = min(s, (W - (small ? 64 : 120)) / reach(across), (H - 92) / reach(up));
+  }
+  aim(state.yaw, state.pitch);
+  s = min(s, (W - (small ? 28 : 70)) / reach(across), (H - 56) / reach(up));
+  S = s * state.zoom; cx = W / 2; cy = H / 2 - 4;
+}
+
+const step01 = (v, lo, hi) => { const x = min(1, max(0, (v - lo) / (hi - lo))); return x * x * (3 - 2 * x); };
+const mix = (c1, c2, f) => '#' + [1, 3, 5].map(i => Math.round(parseInt(c1.slice(i, i + 2), 16) * (1 - f) + parseInt(c2.slice(i, i + 2), 16) * f).toString(16).padStart(2, '0')).join('');
+
+function draw() {
+  const W = canvas.clientWidth, H = canvas.clientHeight, dpr = min(window.devicePixelRatio || 1, 3);
+  if (!W || !H || !shape) return;
+  const cw = Math.round(W * dpr), ch = Math.round(H * dpr);
+  if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.lineJoin = 'round'; ctx.direction = 'ltr';
+  fit(W, H);
+
+  const small = W < 560, { unit, points, N } = shape, font = small ? 13 : 15;
+  const names = state.curve === 'custom' ? { re: shape.re, im: shape.im } : CURVES[state.curve];
+  // each wall stands on the far side of the curve
+  const floor = eye[2] >= -1e-9 ? -WALL : WALL, back = eye[1] <= 1e-9 ? WALL : -WALL, end = eye[0] >= -1e-9 ? -L / 2 : L / 2, near = -end;
+  const facing = { re: abs(eye[2]), im: abs(eye[1]), t: abs(eye[0]) };
+  const flat = { re: step01(facing.re, 0.97, 0.9995), im: step01(facing.im, 0.97, 0.9995), t: step01(facing.t, 0.97, 0.9995) }; // 1 when you look straight at that wall
+  const solid = 1 - max(flat.re, flat.im, flat.t);
+
+  const trace = list => { ctx.beginPath(); let pen = false; for (const p of list) { if (!p) { pen = false; continue; } pen ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); pen = true; } };
+  const stroke = (color, width, { dash = [], alpha = 1, cap = 'round' } = {}) => { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = cap; ctx.globalAlpha = alpha; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; };
+  const line = (u, v, color, width, opt) => { trace([project(u), project(v)]); stroke(color, width, opt); };
+  const dot = (p, color, r = 5) => { ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fillStyle = color; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = COLOR.page; ctx.stroke(); };
+  const text = (s, x, y, color, { size = 12, align = 'center', alpha = 1, weight = 400 } = {}) => { // ^{…} is raised
+    if (alpha < 0.02) return;
+    const parts = s.split(/\^\{(.+?)\}/).map((str, i) => { ctx.font = `${weight} ${i % 2 ? max(12, size * 0.72) : size}px "JetBrains Mono", monospace`; return { str, font: ctx.font, rise: i % 2 ? size * 0.38 : 0, w: ctx.measureText(str).width }; });
+    const w = parts.reduce((sum, p) => sum + p.w, 0);
+    let left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+    if (state.zoom === 1) { left = max(4, min(W - w - 4, left)); y = max(size + 2, min(H - 6, y)); }
+    ctx.globalAlpha = alpha; ctx.textAlign = 'left'; ctx.strokeStyle = COLOR.page; ctx.fillStyle = color; ctx.lineWidth = 5;
+    for (const mode of ['strokeText', 'fillText']) { let at = left; for (const p of parts) { ctx.font = p.font; ctx[mode](p.str, at, y - p.rise); at += p.w; } }
+    ctx.globalAlpha = 1;
+  };
+
+  // walls, with marks at 0 and ±unit and a line at every tick of t
+  const ticks = ticksFor(state.a, state.b, small ? 4 : 6);
+  const wall = (corner, color) => { trace([...corner, corner[0]].map(project)); ctx.globalAlpha = 0.08; ctx.fillStyle = color; ctx.fill(); ctx.globalAlpha = 1; stroke(color, 1, { alpha: 0.35 }); };
+  const T0 = -L / 2, T1 = L / 2;
+  wall([[end, -WALL, -WALL], [end, WALL, -WALL], [end, WALL, WALL], [end, -WALL, WALL]], COLOR.plane);
+  wall([[T0, back, -WALL], [T1, back, -WALL], [T1, back, WALL], [T0, back, WALL]], COLOR.im);
+  wall([[T0, -WALL, floor], [T1, -WALL, floor], [T1, WALL, floor], [T0, WALL, floor]], COLOR.re);
+  for (const { t } of ticks) { const x = along(t); line([x, -WALL, floor], [x, WALL, floor], COLOR.re, 1, { alpha: 0.16 }); line([x, back, -WALL], [x, back, WALL], COLOR.im, 1, { alpha: 0.16 }); }
+  for (const v of [-1, 0, 1]) {
+    const o = v ? { alpha: 0.28, dash: [2, 5] } : { alpha: 0.5 };
+    line([T0, v, floor], [T1, v, floor], COLOR.re, 1, o); line([T0, back, v], [T1, back, v], COLOR.im, 1, o);
+    line([end, v, -WALL], [end, v, WALL], COLOR.plane, 1, o); line([end, -WALL, v], [end, WALL, v], COLOR.plane, 1, o);
+  }
+
+  // the three shadows
+  const world = points.map((q, i) => q && [(i / N - 0.5) * L, q[0] / unit, q[1] / unit]);
+  const edgeOn = v => 0.25 + 0.75 * step01(v, 0.02, 0.25); // a wall seen edge-on shows nothing, so it steps back
+  const shade = (map, color, width, facing) => { trace(world.map(v => v && project(map(v)))); stroke(color, width, { alpha: edgeOn(facing) }); };
+  const wide = small ? 2.5 : 3;
+  shade(v => [end, v[1], v[2]], COLOR.plane, wide + 5 * flat.t, facing.t);
+  shade(v => [v[0], back, v[2]], COLOR.im, wide + 5 * flat.im, facing.im);
+  shade(v => [v[0], v[1], floor], COLOR.re, wide + 5 * flat.re, facing.re);
+
+  // the point, the arrow to it from the t axis, and the lines to its shadows
+  const value = shape.f(state.t), seen = isFinite(value[0]) && isFinite(value[1]) && shape.inside(value);
+  const x = along(state.t), P = seen && [x, value[0] / unit, value[1] / unit];
+  if (seen) {
+    line([x, 0, floor], [x, P[1], floor], COLOR.re, 5, { cap: 'butt' }); line([x, back, 0], [x, back, P[2]], COLOR.im, 5, { cap: 'butt' });
+    line(P, [x, P[1], floor], COLOR.re, 1.5, { dash: [5, 5], alpha: 0.9 - 0.6 * flat.im }); line(P, [x, back, P[2]], COLOR.im, 1.5, { dash: [5, 5], alpha: 0.9 - 0.6 * flat.re });
+  }
+
+  // the t axis and the curve; where two strands cross, the nearer one is redrawn on top
+  const A = project([T0 - 0.25 * solid, 0, 0]), B = project([T1 + 0.4 + 0.5 * solid, 0, 0]), axis = c => { trace([A, B]); stroke(c, 2, { cap: 'butt' }); };
+  axis('#7d8197');
+  const tLen = hypot(B[0] - A[0], B[1] - A[1]);
+  if (tLen > 40) { const [ux, uy] = [(B[0] - A[0]) / tLen, (B[1] - A[1]) / tLen]; ctx.beginPath(); ctx.moveTo(B[0] + ux * 8, B[1] + uy * 8); ctx.lineTo(B[0] - ux * 4 - uy * 6, B[1] - uy * 4 + ux * 6); ctx.lineTo(B[0] - ux * 4 + uy * 6, B[1] - uy * 4 - ux * 6); ctx.fillStyle = '#7d8197'; ctx.fill(); text('t', B[0] + ux * 22, B[1] + uy * 22 + 5, COLOR.ink, { size: 16, weight: 500 }); }
+  const Q = world.map(v => v && project(v)), thick = small ? 3.5 : 5, far = 1.05 * hypot(L / 2 * eye[0], hypot(eye[1], eye[2]));
+  const ink = z => mix(COLOR.curve, '#a63e57', solid * min(1, max(0, 0.5 - z / (2 * far))));
+  const piece = (i, j, extra) => { for (let k = i; k < j; k += 6) { const part = Q.slice(k, min(j, k + 6) + 1); if (part.length < 2) continue; trace(part); stroke(ink((part.find(Boolean) || [0, 0, 0])[2]), thick, extra); } };
+  piece(0, N);
+  if (solid > 0.02 && N <= 900) {
+    const cross = (p, q, r, s) => { const d = (q[0] - p[0]) * (s[1] - r[1]) - (q[1] - p[1]) * (s[0] - r[0]); if (abs(d) < 0.12 * hypot(q[0] - p[0], q[1] - p[1]) * hypot(s[0] - r[0], s[1] - r[1]) || !d) return null;
+      const u = ((r[0] - p[0]) * (s[1] - r[1]) - (r[1] - p[1]) * (s[0] - r[0])) / d, v = ((r[0] - p[0]) * (q[1] - p[1]) - (r[1] - p[1]) * (q[0] - p[0])) / d; return u >= 0 && u < 1 && v >= 0 && v < 1 ? [u, v] : null; };
+    const walk = (i, way, need) => { let k = i, d = 0; while (Q[k + way] && d < need) { d += hypot(Q[k + way][0] - Q[k][0], Q[k + way][1] - Q[k][1]); k += way; } return k; };
+    const jobs = [];
+    for (let i = 0; i < N; i++) {
+      const p = Q[i], q = Q[i + 1];
+      if (!p || !q) continue;
+      const c = cross(p, q, A, B);
+      if (c) jobs.push({ z: max(p[2], A[2] + (B[2] - A[2]) * c[1]), i, axis: p[2] < A[2] + (B[2] - A[2]) * c[1] ? c[1] : null });
+      for (let j = i + 8; j < N; j++) { const r = Q[j], s = Q[j + 1]; if (!r || !s || max(r[0], s[0]) < min(p[0], q[0]) || min(r[0], s[0]) > max(p[0], q[0]) || max(r[1], s[1]) < min(p[1], q[1]) || min(r[1], s[1]) > max(p[1], q[1])) continue; if (cross(p, q, r, s)) jobs.push({ z: max(p[2], r[2]), i: p[2] > r[2] ? i : j, axis: null }); }
+    }
+    for (const job of jobs.sort((m, n) => m.z - n.z).slice(0, 80)) {
+      if (job.axis != null) { const at = f => [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f], d = (thick + 3) / tLen; trace([at(job.axis - d), at(job.axis + d)]); stroke(COLOR.page, 7, { cap: 'butt' }); trace([at(job.axis - d * 1.3), at(job.axis + d * 1.3)]); stroke('#7d8197', 2, { cap: 'butt' }); continue; }
+      const i = walk(job.i, -1, thick + 2), j = walk(job.i + 1, 1, thick + 2); trace(Q.slice(i, j + 1)); stroke(COLOR.page, thick * 2 + 1, { cap: 'butt' }); piece(max(0, walk(i, -1, 3)), walk(j, 1, 3));
+    }
+  }
+
+  // where the curve starts (ring) and ends (dot)
+  const first = Q.find(Boolean), last = Q.findLast(Boolean);
+  if (first) {
+    ctx.lineWidth = 2; ctx.strokeStyle = COLOR.curve;
+    for (const [p, fill] of [[first, COLOR.page], [last, COLOR.curve]]) { ctx.beginPath(); ctx.arc(p[0], p[1], small ? 3.5 : 4.5, 0, 7); ctx.fillStyle = fill; ctx.fill(); ctx.stroke(); }
+    const together = hypot(first[0] - last[0], first[1] - last[1]) < 12, name = (s, p) => text(s, p[0] - 9, p[1] + 17, COLOR.curve, { size: 13, align: 'right', alpha: flat.t });
+    if (together) name('a, b', first); else { name('a', first); name('b', last); }
+  }
+
+  if (seen) {
+    if (flat.t > 0.9 && state.curve === 'helix' && abs(state.t) < 40) { // seen from the end, t is the angle
+      const turn = Array.from({ length: 200 }, (_, i) => { const u = state.t * i / 199, r = 0.2 + 0.014 * abs(u); return project([near, r * cos(u), r * sin(u)]); });
+      trace(turn); stroke(COLOR.dim, 1.5); const m = turn[199 - Math.round(min(99, 80 / max(0.4, abs(state.t))))]; const [ox, oy] = project([near, 0, 0]), d = hypot(m[0] - ox, m[1] - oy) || 1; text('t', ox + (m[0] - ox) * (1 + 13 / d), oy + (m[1] - oy) * (1 + 13 / d) + 4, COLOR.dim, { size: 13 });
+    }
+    line([x, 0, 0], P, COLOR.ink, 2);
+    dot(project([x, 0, 0]), '#7d8197', 3.5); dot(project([end, P[1], P[2]]), COLOR.plane, 4.5);
+    const f = project([x, P[1], floor]), g = project([x, back, P[2]]), here = project(P);
+    dot(f, COLOR.re, 5.5); dot(g, COLOR.im, 5.5);
+    ctx.beginPath(); ctx.arc(here[0], here[1], small ? 6.5 : 8, 0, 7); ctx.fillStyle = COLOR.curve; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+    // measured values: beside the shadow dot, or beside the stem when you look straight at the wall
+    const top = { size: small ? 13 : 15, weight: 700 }, before = shape.f(state.t - (state.b - state.a) * 1e-4);
+    const beside = (v, was, p, off, base, straight, color, alpha) => {
+      const falling = abs(v) < abs(was), tall = abs(p[1] - base) > 34, w = falling ? -11 : 11;
+      text(num(v), p[0] + off[0], p[1] + off[1], color, { ...top, align: 'left', alpha: alpha * (1 - straight) });
+      text(num(v), p[0] + w, tall ? (p[1] + base) / 2 + 5 : base + (v < 0 ? -12 : 22), color, { ...top, align: falling ? 'right' : 'left', alpha: straight });
+    };
+    beside(value[0], before[0], f, [12, 20 - 30 * flat.t], project([x, 0, floor])[1], flat.re, COLOR.re, 1 - flat.im);
+    beside(value[1], before[1], g, [12, 15 * flat.t - 10], project([x, back, 0])[1], flat.im, COLOR.im, 1 - flat.re);
+    if (flat.t > 0.5) { const o = project([x, 0, 0]), dx = here[0] - o[0], dy = here[1] - o[1], d = hypot(dx, dy); if (d > 46) text(num(hypot(...value)), o[0] + dx / 2 + dy / d * 22, o[1] + dy / 2 - dx / d * 16 + 5, COLOR.ink, { size: 14, weight: 500, alpha: flat.t }); }
+  }
+
+  // names and numbers along the edges
+  const mark = v => v ? String(+(v * unit).toPrecision(4)).replace('-', '−') : '0';
+  const spacing = ticks.length > 1 ? abs(across[0]) * S * (along(ticks[1].t) - along(ticks[0].t)) : 99;
+  const front = -back; // the open edge of the floor, towards you
+  for (const { t, label } of ticks) { const p = project([along(t), front, floor]); text(label, p[0], p[1] + (floor < 0 ? 20 : -10), COLOR.dim, { size: 13, alpha: step01(spacing, 20, 34) }); }
+  const reName = 'Re = ' + names.re, imName = 'Im = ' + names.im, title = { size: font, weight: 500 };
+  const corner = (...v) => project(v), low = floor < 0 ? 1 : -1;
+  for (const v of [-1, 0, 1]) {
+    const s = mark(v), edge = across[0] >= 0 ? T0 : T1; let p;
+    p = corner(near, v, floor); text(s, p[0] + 10 * Math.sign(across[0] * near || 1), p[1] + 14 * low, COLOR.re, { alpha: solid * step01(facing.re, 0.05, 0.2) });
+    p = corner(near, back, v); text(s, p[0] + 14 * Math.sign(across[0] * near || 1), p[1] + 4, COLOR.im, { alpha: solid * step01(facing.im, 0.2, 0.4) });
+    p = corner(edge, v, floor); text(s, p[0] - 10, p[1] + 4, COLOR.re, { align: 'right', alpha: flat.re });
+    p = corner(edge, back, v); text(s, p[0] - 10, p[1] + 4, COLOR.im, { align: 'right', alpha: flat.im });
+    p = corner(near, v, -WALL); text(s, p[0], p[1] + 20, COLOR.re, { size: 13, alpha: flat.t });
+    p = corner(near, -WALL * (across[1] >= 0 ? 1 : -1), v); text(s, p[0] - 10, p[1] + 4, COLOR.im, { size: 13, align: 'right', alpha: flat.t });
+  }
+  const box = list => { const q = list.map(v => project(v)); return { l: min(...q.map(p => p[0])), r: max(...q.map(p => p[0])), t: min(...q.map(p => p[1])), b: max(...q.map(p => p[1])) }; };
+  const all = box([T0, T1].flatMap(a => [-WALL, WALL].flatMap(b => [-WALL, WALL].map(c => [a, b, c]))));
+  const peak = corner(end, back, WALL), foot = corner(near, 0, floor), aside = Math.sign(across[0] * near || 1);
+  text(imName, peak[0] + 4 * aside, peak[1] - 10, COLOR.im, { ...title, align: aside > 0 ? 'left' : 'right', alpha: solid * step01(facing.im, 0.1, 0.3) });
+  text(reName, foot[0] + 16 * aside, foot[1] + 44 * low, COLOR.re, { ...title, align: aside > 0 ? 'left' : 'right', alpha: solid * step01(facing.re, 0.1, 0.3) });
+  const over = all.t - (floor < 0 ? 12 : 32); // from below, the numbers along t are on top
+  text(reName, all.l, over, COLOR.re, { ...title, align: 'left', alpha: flat.re });
+  text(imName, all.l, over, COLOR.im, { ...title, align: 'left', alpha: flat.im });
+  const room = W - all.r > 170; // from the end, each name stands by the wall that shows it
+  text(imName, room ? all.r + 14 : all.r, all.t + (room ? 12 : -12), COLOR.im, { ...title, align: room ? 'left' : 'right', alpha: flat.t });
+  text(reName, room ? all.r + 14 : all.r, all.b + (room ? 5 : 44), COLOR.re, { ...title, align: room ? 'left' : 'right', alpha: flat.t });
+}
+const short = s => (s.trim().length > 20 ? s.trim().slice(0, 19) + '…' : s.trim()).replace(/\*\*/g, '^').replace(/\*/g, '·').replace(/\^(\d+|[a-z](?![a-z]))/gi, '^{$1}');
+
+/* ──── Text that follows the state ──── */
+const away = (yaw, pitch) => { const y = yaw * PI / 180, p = pitch * PI / 180; return { Im: abs(sin(p)), Re: abs(cos(p) * cos(y)), T: abs(cos(p) * sin(y)) }; };
+const mirrored = (yaw, pitch, axis) => { const y = yaw * PI / 180, p = pitch * PI / 180; return ({ Im: sin(p), Re: cos(p) * cos(y), T: cos(p) * sin(y) }[axis] ?? 1) < 0; };
+const lookingAlong = (yaw, pitch) => Object.entries(away(yaw, pitch)).find(([, v]) => v > 0.99995)?.[0] ?? '';
+const viewNow = () => state.goal ?? state;
+
+function noteFor(axis) {
+  const { notes } = words;
+  if (state.curve === 'helix') {
+    const partTurn = state.b - state.a < 2 * PI - 0.001;
+    return partTurn && axis === 'T' ? notes.helixArc : partTurn && !axis ? [words.shortHead, notes.helix[1]] : notes['helix' + axis];
+  }
+  return notes[axis ? 'any' + axis : state.curve];
+}
+function refresh() {
+  const v = viewNow(), axis = lookingAlong(v.yaw, v.pitch), behind = mirrored(v.yaw, v.pitch, axis);
+  const [head, rest] = noteFor(axis), note = `<b>${html(head)}</b> ${behind ? html(words.behind) + ' ' : ''}${html(rest)}`;
+  if ($('note').dataset.is !== note) { $('note').innerHTML = note; $('note').dataset.is = note; }
+  const level = !behind && abs(axis === 'Im' ? v.yaw : 0) < 0.01, home = abs(v.yaw - HOME[0]) < 0.01 && abs(v.pitch - HOME[1]) < 0.01;
+  const on = { both: home && state.curve === 'helix', above: level && axis === 'Im', side: level && axis === 'Re', end: level && axis === 'T', shrink: home && state.curve === 'spiral' };
+  document.querySelectorAll('.try button').forEach(el => el.setAttribute('aria-pressed', !!on[el.dataset.step]));
+  $('in').disabled = v.zoom >= 3.99; $('out').disabled = v.zoom <= 0.501;
+  showTime();
+}
+function showTime() {
+  const [re, im] = shape.f(state.t), at = num(state.t), ok = isFinite(re) && isFinite(im);
+  const name = state.curve === 'helix' ? `e<sup>i·${at}</sup>` : `γ(${at})`;
+  $('value').innerHTML = `${name} = ` + (ok ? `<span class="re">${num(re)}</span> ${im < -0.005 ? '−' : '+'} <span class="im">${num(abs(im))}</span>i` : `<span dir="auto">${words.undefinedHere}</span>`);
+  $('t').value = state.t;
+  $('t').style.setProperty('--p', `calc(10px + (100% - 20px) * ${(state.t - state.a) / (state.b - state.a)})`);
+  $('t').setAttribute('aria-valuetext', `t = ${at}` + (ok ? `, Re ${num(re)}, Im ${num(im)}` : ''));
+  draw();
+}
+function showCurve() {
+  const c = CURVES[state.curve];
+  $('custom').hidden = !!c; $('formula').hidden = !c;
+  if (c) $('formula').innerHTML = `<span>γ(t) = ${raise(c.g)}</span>${c.where ? `<span>${c.where}</span>` : ''}<span class="re">Re = ${raise(c.re)}</span><span class="im">Im = ${raise(c.im)}</span>`;
+  $('ticks').innerHTML = ticksFor(state.a, state.b, $('ticks').clientWidth < 400 ? 4 : 8).map(k => `<span style="left:calc(10px + (100% - 20px) * ${(k.t - state.a) / (state.b - state.a)})">${k.label}</span>`).join('');
+}
+function update() { readCurve(); showCurve(); refresh(); }
+
+function setLang(lang) {
+  state.lang = lang; words = WORDS[lang]; $('lang').value = lang;
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'en' ? 'ltr' : 'rtl';
+  document.title = words.title;
+  document.querySelectorAll('[data-t]').forEach(el => el.innerHTML = html(words[el.dataset.t]));
+  $('back').textContent = (lang === 'en' ? '← ' : '→ ') + words.back;
+  for (const o of $('curve').options) o.textContent = CURVES[o.value] ? `\u2066${CURVES[o.value].option}\u2069: ${words.names[o.value]}` : words.names.custom;
+  document.querySelector('.try').setAttribute('aria-label', words.tryThis);
+  $('in').setAttribute('aria-label', words.zoomIn); $('out').setAttribute('aria-label', words.zoomOut);
+  $('t').setAttribute('aria-label', words.time); canvas.setAttribute('aria-label', words.picture);
+  showHint(); showPlay(); update();
+}
+const stacked = matchMedia('(max-width: 900px)'), coarse = matchMedia('(pointer: coarse)');
+function showHint() { $('hint').textContent = stacked.matches || coarse.matches ? words.hintTouch : words.hint; }
+function showPlay() { $('play').innerHTML = `<svg viewBox="0 0 12 12" aria-hidden="true"><path d="${state.playing ? 'M1 0h3.5v12H1zM7.5 0H11v12H7.5z' : 'M1 0l10.500 6L1 12z'}"/></svg><span>${state.playing ? words.pause : words.play}</span>`; }
+
+/* ──── Choosing a curve and a view ──── */
+function setCurve(kind) {
+  state.curve = $('curve').value = kind;
+  const c = CURVES[kind];
+  if (c) { [$('a').value, $('b').value] = c.range; state.t = c.t; }
+}
+let raf = 0;
+function stopGlide() { cancelAnimationFrame(raf); state.goal = null; }
+/* Turning the curve until it flattens into its shadow is the lesson, so this turn also runs with Reduce Motion on. */
+function turnTo([yaw, pitch], zoom = 1, ms = 1500) {
+  stopGlide();
+  const from = { yaw: state.yaw, pitch: state.pitch, zoom: state.zoom }, start = performance.now();
+  const way = ((yaw - from.yaw) % 360 + 540) % 360 - 180;
+  state.goal = { yaw, pitch, zoom };
+  refresh();
+  const frame = now => {
+    const f = min(1, max(0, (now - start) / ms)), e = f * f * (3 - 2 * f);
+    if (f === 1) { Object.assign(state, state.goal); state.goal = null; return refresh(); }
+    Object.assign(state, { yaw: from.yaw + way * e, pitch: from.pitch + (pitch - from.pitch) * e, zoom: from.zoom + (zoom - from.zoom) * e });
+    draw();
+    raf = requestAnimationFrame(frame);
+  };
+  raf = requestAnimationFrame(frame);
+}
+const STEPS = {
+  both() { setCurve('helix'); update(); turnTo(HOME); }, above() { turnTo(ABOVE); }, side() { turnTo(SIDE); }, end() { turnTo(END); },
+  shrink() { setCurve('spiral'); update(); turnTo(HOME); },
+};
+document.querySelectorAll('.try button').forEach(el => el.addEventListener('click', () => STEPS[el.dataset.step]()));
+
+$('curve').addEventListener('change', () => { setCurve($('curve').value); update(); });
+for (const id of ['a', 'b', 're', 'im']) $(id).addEventListener('input', update);
+$('lang').addEventListener('change', () => setLang($('lang').value));
+
+/* ──── Time ──── */
+function setPlaying(on) {
+  state.playing = on; showPlay();
+  let last = performance.now();
+  const tick = now => {
+    if (!state.playing) return;
+    const span = state.b - state.a;
+    state.t += span * min(100, max(0, now - last)) / 12000; last = now;
+    if (state.t >= state.b) state.t -= span;
+    showTime();
+    requestAnimationFrame(tick);
+  };
+  if (on) requestAnimationFrame(tick);
+}
+$('play').addEventListener('click', () => setPlaying(!state.playing));
+$('t').addEventListener('input', () => { if (state.playing) setPlaying(false); state.t = +$('t').value; showTime(); });
+
+/* ──── Turning and zooming by hand ──── */
+function turn(dx, dy) { stopGlide(); state.yaw = ((state.yaw + dx) % 360 + 540) % 360 - 180; state.pitch = max(-90, min(90, state.pitch + dy)); refresh(); }
+function snap() { // close to a straight view, go exactly there; from above and below, turn t level too
+  const flatPitch = abs(state.pitch) > 86 ? 90 * Math.sign(state.pitch) : abs(state.pitch) < 4 ? 0 : null, y = Math.round(state.yaw / 90) * 90;
+  if (abs(flatPitch) === 90) { if (state.yaw || state.pitch !== flatPitch) ease([0, flatPitch], state.zoom, 350); } else if (flatPitch === 0 && abs(state.yaw - y) < 4) { state.yaw = y; state.pitch = 0; refresh(); }
+}
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+function ease([yaw, pitch], zoom, ms) { if (calm.matches) { stopGlide(); Object.assign(state, { yaw, pitch, zoom }); refresh(); } else turnTo([yaw, pitch], zoom, ms); }
+function zoom(by) { stopGlide(); state.zoom = max(0.5, min(4, state.zoom * by)); refresh(); }
+const reset = () => ease(HOME, 1);
+
+const fingers = new Map();
+let pinch = 0;
+canvas.addEventListener('pointerdown', e => { if (e.button) return; canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; });
+canvas.addEventListener('pointermove', e => {
+  const was = fingers.get(e.pointerId);
+  if (!was) return;
+  fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (fingers.size === 1) turn((was[0] - e.clientX) * 0.35, (e.clientY - was[1]) * 0.35);
+  else { const [p, q] = [...fingers.values()], d = hypot(p[0] - q[0], p[1] - q[1]); if (pinch) zoom(d / pinch); pinch = d; }
 });
-document.getElementById('param-a').addEventListener('change', buildCurve);
-document.getElementById('param-b').addEventListener('change', buildCurve);
-document.getElementById('custom-re').addEventListener('change', buildCurve);
-document.getElementById('custom-im').addEventListener('change', buildCurve);
-
-buildCurve();
-
-// ── Animate ──
-function animate() {
-  requestAnimationFrame(animate);
-  renderer.render(scene, camera);
-}
-animate();
-
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, e => { if (fingers.delete(e.pointerId) && !fingers.size) snap(); pinch = 0; });
+canvas.addEventListener('wheel', e => { // in the one-column layout the wheel scrolls the page
+  if (stacked.matches && !e.ctrlKey) return;
+  e.preventDefault(); zoom(exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
+}, { passive: false });
+canvas.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const by = e.shiftKey ? 15 : 5, next = (v, way) => way * (Math.floor(way * v / by + 1e-6) + 1) * by - v; // always to a round angle, so 0 and 90 are reached exactly
+  const go = { ArrowLeft: () => [next(state.yaw, 1), 0], ArrowRight: () => [next(state.yaw, -1), 0], ArrowUp: () => [0, next(state.pitch, -1)], ArrowDown: () => [0, next(state.pitch, 1)] }[e.key];
+  if (go) { turn(...go()); if (abs(state.pitch) === 90) snap(); } else if (e.key === '+' || e.key === '=') zoom(1.25); else if (e.key === '-' || e.key === '_') zoom(0.8); else if (e.key === 'Home') reset(); else return;
+  e.preventDefault();
 });
+$('in').addEventListener('click', () => zoom(1.25)); $('out').addEventListener('click', () => zoom(0.8)); $('reset').addEventListener('click', reset);
 
-// Settings gear with language dropdown
-(function() {
-    const style = document.createElement('style');
-    style.textContent = `
-      .lang-settings-btn { position:fixed; top:12px; right:12px; z-index:9999; width:36px; height:36px; border-radius:50%; background:rgba(10,10,18,0.88); border:1px solid rgba(255,255,255,0.1); cursor:pointer; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 8px rgba(0,0,0,0.3); backdrop-filter:blur(12px); transition:background 0.2s, transform 0.2s; }
-      .lang-settings-btn:hover { background:rgba(20,20,30,0.95); transform:scale(1.08); }
-      .lang-settings-btn svg { width:18px; height:18px; fill:#999; }
-      .lang-dropdown { position:fixed; top:54px; right:12px; z-index:9999; background:rgba(10,10,18,0.92); border:1px solid rgba(255,255,255,0.08); border-radius:10px; backdrop-filter:blur(12px); box-shadow:0 4px 16px rgba(0,0,0,0.4); padding:6px 0; min-width:160px; opacity:0; transform:translateY(-8px); pointer-events:none; transition:opacity 0.2s, transform 0.2s; }
-      .lang-dropdown.open { opacity:1; transform:translateY(0); pointer-events:auto; }
-      .lang-dropdown-header { padding:6px 14px; font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:1px; color:#666; font-family:'JetBrains Mono',monospace; }
-      .lang-option { display:flex; align-items:center; gap:8px; padding:8px 14px; cursor:pointer; font-size:13px; font-weight:400; color:#ccc; transition:background 0.15s; border:none; background:none; width:100%; text-align:left; font-family:'JetBrains Mono',monospace; }
-      .lang-option:hover { background:rgba(255,255,255,0.06); }
-      .lang-option.active { color:#7c9aff; font-weight:500; }
-      .lang-option .check { width:16px; font-size:14px; }
-    `;
-    document.head.appendChild(style);
-
-    const gearBtn = document.createElement('button');
-    gearBtn.className = 'lang-settings-btn';
-    gearBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1115.6 12 3.61 3.61 0 0112 15.6z"/></svg>';
-    document.body.appendChild(gearBtn);
-
-    const dropdown = document.createElement('div');
-    dropdown.className = 'lang-dropdown';
-    dropdown.innerHTML = `
-      <div class="lang-dropdown-header">Language</div>
-      <button class="lang-option active" data-lang="en"><span class="check">✓</span> English</button>
-      <button class="lang-option" data-lang="he"><span class="check"></span> עברית</button>
-      <button class="lang-option" data-lang="ar"><span class="check"></span> العربية</button>
-    `;
-    document.body.appendChild(dropdown);
-
-    gearBtn.addEventListener('click', (e) => { e.stopPropagation(); dropdown.classList.toggle('open'); });
-    document.addEventListener('click', () => dropdown.classList.remove('open'));
-    dropdown.addEventListener('click', (e) => e.stopPropagation());
-
-    dropdown.querySelectorAll('.lang-option').forEach(opt => {
-        opt.addEventListener('click', () => {
-            const lang = opt.dataset.lang;
-            currentLang = lang;
-            const isRTL = (lang === 'he' || lang === 'ar');
-            document.documentElement.dir = isRTL ? 'rtl' : 'ltr';
-            gearBtn.style.right = isRTL ? '' : '12px';
-            gearBtn.style.left = isRTL ? '12px' : '';
-            dropdown.style.right = isRTL ? '' : '12px';
-            dropdown.style.left = isRTL ? '12px' : '';
-            dropdown.querySelectorAll('.lang-option').forEach(o => { o.classList.remove('active'); o.querySelector('.check').textContent = ''; });
-            opt.classList.add('active');
-            opt.querySelector('.check').textContent = '✓';
-            // Update UI text
-            document.getElementById('i18n-subtitle').textContent = t('subtitle');
-            document.getElementById('i18n-curve-label').textContent = t('curveLabel');
-            document.getElementById('i18n-legend-3d').textContent = t('legend3d');
-            document.getElementById('i18n-legend-c').textContent = t('legendShadowC');
-            document.getElementById('i18n-legend-re').textContent = t('legendShadowRe');
-            document.getElementById('i18n-legend-im').textContent = t('legendShadowIm');
-            document.getElementById('i18n-info').innerHTML = t('infoLine1') + '<br>' + t('infoLine2');
-            dropdown.classList.remove('open');
-        });
-    });
-})();
+new ResizeObserver(() => { chooseHome(); showCurve(); refresh(); }).observe(canvas);
+for (const m of [stacked, coarse]) m.addEventListener('change', showHint);
+setCurve('helix');
+setLang('en');
+document.fonts?.load('500 15px "JetBrains Mono"').then(draw, () => {});
+document.fonts?.ready.then(draw);
 </script>
 </body>
 </html>
